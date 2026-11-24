@@ -12,8 +12,21 @@ companion script. It is the same review as the plugin's `/codex:adversarial-revi
 agent may start it (the plugin's own commands set `disable-model-invocation`), it pins the
 model, and it targets a worktree, never the primary checkout.
 
-Requires the Codex plugin: `/plugin marketplace add openai/codex-plugin-cc`, then
-`/plugin install codex@openai-codex`, then `/codex:setup`.
+## Requirements
+
+Check these before the first run on a machine; step 1 below verifies them.
+
+| Need | Install / fix | Check |
+|---|---|---|
+| Claude Code (this skill calls `AskUserQuestion` and background `Bash`) | — | — |
+| Node.js 18.18+ and npm | from nodejs.org or nvm | `node --version` |
+| Codex CLI | `npm install -g @openai/codex` (or let `/codex:setup` offer it) | `codex --version` |
+| Codex login, on an account with access to `gpt-6-astra` | `! codex login` in the Claude prompt | `/codex:setup` shows `loggedIn: true` |
+| Codex plugin for Claude Code | `/plugin marketplace add openai/codex-plugin-cc`, then `/plugin install codex@openai-codex`, then `/reload-plugins` | `ls ~/.claude/plugins/cache/openai-codex/codex/` |
+| git | — | `git --version` |
+
+Keep the plugin's stop-time review gate **off** (`/codex:setup --disable-review-gate`) so
+review rounds happen only when asked for.
 
 Raw arguments: `$ARGUMENTS`
 
@@ -41,7 +54,10 @@ Raw arguments: `$ARGUMENTS`
    CODEX_PLUGIN=$(ls -d ~/.claude/plugins/cache/openai-codex/codex/*/ | sort -V | tail -1)
    ls "$CODEX_PLUGIN/scripts/codex-companion.mjs"
    ```
-   If it is missing, stop and tell the user to install the Codex plugin (see above).
+   Then run `node "$CODEX_PLUGIN/scripts/codex-companion.mjs" setup --json` and check
+   `ready: true` and `auth.loggedIn: true`. If the script is missing, Codex is not
+   installed, or the login is missing, stop and point the user to the matching row in
+   Requirements. Do not install anything without the user's go-ahead.
 2. Resolve the worktree (see Rules) and check there is something to review:
    `git -C <worktree> status --short --branch` and
    `git -C <worktree> diff --shortstat <base>...HEAD` (or the working-tree diff).
