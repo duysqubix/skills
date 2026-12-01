@@ -1,0 +1,48 @@
+{
+  "to": ["you@example.com"],
+  "subject": "Set up Microsoft Authenticator by Friday, Dec 12",
+  "preheader": "Takes about 5 minutes on your phone. From Dec 15, sign-in asks for it.",
+  "label": "IT Team",
+  "eyebrow": "Account security",
+  "title": "Set up Microsoft Authenticator",
+  "intro": [
+    "Hi team,",
+    "From **Monday, Dec 15**, Outlook, Teams and SharePoint ask for a code from the Microsoft Authenticator app when you sign in. Set it up before then so you can still sign in on Monday morning."
+  ],
+  "action": {
+    "title": "Set up the app",
+    "deadline": "Friday, Dec 12",
+    "time": "About 5 minutes. Have your phone and your computer in front of you.",
+    "steps": [
+      "On your phone, install **Microsoft Authenticator** from the App Store or Google Play.",
+      "On your computer, press **Start setup** below and sign in with your Caliber email.",
+      "Scan the QR code on the screen with the app, then approve the test sign-in on your phone."
+    ],
+    "button": {"label": "Start setup", "url": "https://aka.ms/mfasetup"},
+    "confirm": {"label": "Tell IT I'm done", "subject": "Done: Authenticator set up"}
+  },
+  "sections": [
+    {
+      "title": "Key dates",
+      "blocks": [
+        {"type": "details", "rows": [
+          ["Set up by", "Friday, Dec 12"],
+          ["Required from", "Monday, Dec 15"],
+          ["Applies to", "Outlook, Teams, SharePoint and OneDrive"]
+        ]}
+      ]
+    },
+    {
+      "title": "If you get stuck",
+      "blocks": [
+        {"type": "bullets", "items": [
+          "**No smartphone?** Reply to this email and we set you up with text-message codes.",
+          "**The QR code won't scan?** Press **Can't scan image?** on the screen and type the code into the app."
+        ]},
+        {"type": "note", "text": "IT never asks for your password or a sign-in code by phone or email. If someone does, forward the message to us and delete it."}
+      ]
+    }
+  ],
+  "closing": ["Questions? Reply to this email."],
+  "signoff": ["Thanks,", "Caliber IT"]
+}

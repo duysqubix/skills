@@ -10,6 +10,8 @@ Cross-vendor advisors. Every other skill in this library runs *inside* Claude; t
 | Skill | When to invoke |
 |---|---|
 | `/oh-my-claudecode:ask` (Codex: `$ask`) | One named external advisor per call (`omc ask codex "…"` / `omc ask gemini "…"`). Run two and synthesize for a cross-vendor check |
+| `astra-review` | Adversarial Codex (gpt-6-astra) review rounds on a worktree's branch or working tree, through the Codex plugin runtime. Use when the user asks for a Codex/Astra review or a number of review rounds |
+| `oracle` | Read-only Codex (gpt-6-astra) advice on a decision before making it; saves the question and answer. Use when the user says to consult the Oracle or ask Codex/Astra first |
 
 **Cross-vendor check with `ask`** (the retired `ccg` wrapper did this; OMC 5.x removed it): split the request into two advisor prompts — Codex takes architecture / correctness / backend / risk / test strategy, Antigravity (`agy`) or Gemini takes UX / content clarity / alternatives / docs polish — run both via `omc ask`, read the artifacts from `.omc/artifacts/ask/`, then return **one** answer with agreements, explicit conflicts, chosen direction + rationale, and an action checklist.
 
@@ -33,6 +35,7 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 | Meta | `find-skills` | "Is there a skill for X?" — discover and install a skill that doesn't exist locally yet |
 | Meta | `write-a-skill` | No skill exists and none is installable — author one with proper structure and progressive disclosure |
 | Ops | `bw-secrets` | Create / modify / remove Bitwarden items, including shared org collections, via the `bw` CLI |
+| Ops | `caliber-it-email` | Send a Caliber-branded email as the IT team (`juanito@calibercompletions.com`) through Microsoft Graph: wording checked for AI filler, a one-click action for the reader, test send first |
 | Ops | `update-opencode` | Update Opencode and the Oh-My-OpenAgent plugin |
 
 **Routing:** `find-skills` → `write-a-skill` is the escape hatch when the decision tree dead-ends — search before authoring. `to-issues` decomposes into the *tracker*; `planning-and-task-breakdown` decomposes into *work steps*; run planning first, then `to-issues` to file them.
