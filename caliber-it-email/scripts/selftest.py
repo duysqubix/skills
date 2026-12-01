@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Offline check of it_mail.py: spec checks, wording check, HTML, Graph payload, send flow. No network."""
-import contextlib, copy, io, json, os, sys, tempfile
+"""Offline check of it_mail.py: spec checks, wording check, HTML, the MIME message, the SMTP relay
+(against a fake smtplib) and how send() reads each outcome. No network, no mail sent."""
+import contextlib, copy, email, email.policy, io, json, smtplib, subprocess, sys, tempfile, types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +30,10 @@ def exits(fn, needle, code=1):
 # The worked example passes; it can never really be sent without --external (example.com).
 assert m.check(spec, sending=True, external=True) == [], m.check(spec, sending=True, external=True)
 fails(spec, "outside @calibercompletions.com", sending=True)
-assert m.check({**spec, "to": [], "cc": ["a@calibercompletions.com"]}, sending=True) == []  # cc alone is enough
+internal = {**spec, "to": [], "cc": ["a@calibercompletions.com"], "reply_to": ["it@calibercompletions.com"]}
+assert m.check(internal, sending=True) == []  # cc alone is enough
+fails({k: v for k, v in spec.items() if k != "reply_to"}, "'reply_to' is required")
+fails({**spec, "bcc": [f"p{i}@example.com" for i in range(50)]}, "more than 50 recipients")
 
 # Wording check: filler, dashes, emoji, markup; whole words; --allow takes the whole word.
 bad = copy.deepcopy(spec)
@@ -38,7 +42,7 @@ for needle in ("finds you", "dash used", "excited", "'leverage'", "emoji", "unfi
     fails(bad, needle)
 w = copy.deepcopy(spec)
 w["intro"] = ["You need elevated rights within today's window; reach outside the VPN. Print in landscape mode."]
-assert m.check(w) == [f"intro[0]: 'elevated' reads as filler -> say what improves"], m.check(w)
+assert m.check(w) == ["intro[0]: 'elevated' reads as filler -> say what improves"], m.check(w)
 assert m.check(w, allow=["Elevated"]) == []
 fails({**spec, "subject": "**Now** set up MFA"}, "shown as plain text")
 fails({**spec, "intro": ["Read [the guide](https://x.example/a_(v2).pdf)."]}, "unfinished markup")
@@ -58,8 +62,6 @@ for broken, needle in [
     ({"sections": [{"title": "t", "blocks": [{"type": ["p"]}]}]}, "'type' must be one of"),
     ({"sections": [{"title": "t", "blocks": [{"type": "details", "rows": 5}]}]}, "[label, value] pairs"),
     ({"sections": [{"title": "t", "blocks": [{"type": "p", "text": "x", "txt": "y"}]}]}, "unknown key 'txt'"),
-    ({"sections": [{"title": "t", "blocks": [{"type": "button", "label": "Go", "url": "https://x.example", "u": 1}]}]},
-     "unknown key 'u'"),
     ({"subject": "x" * 79}, "over 78"),
 ]:
     fails({**spec, **broken}, needle, sending=True, external=True)
@@ -71,65 +73,143 @@ assert m.fmt("[**a**](https://x.example/?q=1&r=**2**)") == (
     f'<a href="https://x.example/?q=1&amp;r=**2**" style="color:{m.LINK};text-decoration:underline;"><strong>a</strong></a>')
 assert "<a" not in m.fmt("[a](javascript:alert(1))")
 page = m.build_html(spec, f"cid:{m.LOGO_CID}")
-for needle in ('src="cid:caliber-logo"', "<v:rect", 'href="https://aka.ms/mfasetup"', "Action needed · by Friday, Dec 12",
-               "mailto:juanito@calibercompletions.com?subject=Done%3A%20Authenticator%20set%20up", m.RED):
+reply = spec["reply_to"][0]
+for needle in (f'src="cid:{m.LOGO_CID}"', "<v:rect", 'href="https://aka.ms/mfasetup"', "Action needed · by Friday, Dec 12",
+               f"mailto:{reply}?subject=Done%3A%20Authenticator%20set%20up", f"Replies go to {reply}", m.RED):
     assert needle in page, needle
 assert "mailto:o%27brien@calibercompletions.com?" in m.build_html({**spec, "reply_to": ["o'brien@calibercompletions.com"]}, "x")
 
-# Graph payload: a test send goes to one address only, marked; the logo rides inline.
-full = {**spec, "cc": ["c@example.com"], "bcc": ["b@example.com"], "reply_to": ["r@example.com"]}
-t = m.payload(full, "<p>x</p>", test_to="me@example.com")["message"]
-assert t["subject"].startswith("[TEST] ") and [r["emailAddress"]["address"] for r in t["toRecipients"]] == ["me@example.com"]
-assert "ccRecipients" not in t and "bccRecipients" not in t and t["replyTo"][0]["emailAddress"]["address"] == "r@example.com"
-att = t["attachments"][0]
-assert att["isInline"] is True and att["contentId"] == m.LOGO_CID and att["@odata.type"] == "#microsoft.graph.fileAttachment"
-real = m.payload(full, "<p>x</p>")
-assert real["saveToSentItems"] is True and real["message"]["bccRecipients"][0]["emailAddress"]["address"] == "b@example.com"
+# MIME: From is the SES sender with a display name, Reply-To set, bcc only on the envelope,
+# a text part and an HTML part, the logo inline by Content-ID, each address once.
+full = {**spec, "cc": ["c@example.com"], "bcc": ["b@example.com", "YOU@example.com"], "importance": "high"}
+data, rcpts = m.build_mime(full)
+msg = email.message_from_bytes(data, policy=email.policy.default)
+assert msg["From"] == "Caliber IT <no-reply@calibercompletions.com>" and msg["Reply-To"] == reply
+assert msg["To"] == "you@example.com" and msg["Cc"] == "c@example.com" and msg["Bcc"] is None
+assert rcpts == ["you@example.com", "c@example.com", "b@example.com"] and msg["Importance"] == "High"
+assert b"\r\n" in data and b"Content-Transfer-Encoding: quoted-printable" in data
+text = msg.get_body(("plain",)).get_content()
+assert text.startswith("Set up Microsoft Authenticator") and "**" not in text
+assert "1. On your phone, install Microsoft Authenticator" in text and "Start setup: https://aka.ms/mfasetup" in text
+assert f"When you finish, email {reply} with the subject: Done: Authenticator set up" in text
+assert f"cid:{m.LOGO_CID}" in msg.get_body(("html",)).get_content()
+logo = next(p for p in msg.walk() if p.get_content_type() == "image/png")
+assert logo["Content-ID"] == f"<{m.LOGO_CID}>" and logo.get_content() == m.LOGO.read_bytes()
+data, rcpts = m.build_mime(full, test_to="me@calibercompletions.com")
+msg = email.message_from_bytes(data, policy=email.policy.default)
+assert rcpts == ["me@calibercompletions.com"] and msg["Subject"].startswith("[TEST] ") and msg["Cc"] is None
+data, rcpts = m.build_mime({**spec, "to": [], "bcc": ["b@example.com"]})
+assert email.message_from_bytes(data)["To"] == "undisclosed-recipients:;" and rcpts == ["b@example.com"]
 
-# Credentials: a config file others can read is refused; a private one is used.
-with tempfile.TemporaryDirectory() as d:
-    m.CONFIG = Path(d) / "graph.env"
-    m.CONFIG.write_text("export GRAPH_TENANT_ID=t\nGRAPH_CLIENT_ID='c'\nGRAPH_CLIENT_SECRET=s3cr3t\n")
-    os.chmod(m.CONFIG, 0o644)
-    exits(m.creds, "chmod 600")
-    os.chmod(m.CONFIG, 0o600)
-    for k in ("GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET"):
-        os.environ.pop(k, None)
-    assert m.creds() == ("t", "c", "s3cr3t")
+# The relay, run in-process against a fake smtplib: SENT, FAILED before anything went out,
+# UNKNOWN when the connection drops mid-send, OK for the login check. It never prints a setting.
+tmp = tempfile.TemporaryDirectory()
+env = Path(tmp.name) / "smtp.env"
+SETTINGS = ("export PULSE_CLOUD_PORTAL_SMTP_HOST=smtp.example\nPULSE_CLOUD_PORTAL_SMTP_PORT=587\n"
+            "PULSE_CLOUD_PORTAL_SMTP_USERNAME=user\nPULSE_CLOUD_PORTAL_SMTP_PASSWORD='p4ss'\n"
+            "PULSE_CLOUD_PORTAL_MAIL_FROM=no-reply@calibercompletions.com\n")
 
-    # Send flow with a fake HTTP layer: token, then sendMail as the IT mailbox.
-    calls = []
 
-    def fake(*answers):
-        queue = list(answers)
+def relay(data, fail_at=None, sends_as=None, rcpts=("a@calibercompletions.com",), size=None):
+    env.write_text(SETTINGS.replace("no-reply@", sends_as or "no-reply@"))
 
-        def post(url, data, headers):
-            calls.append((url, data))
-            return (200, b'{"access_token":"tok"}', {}) if "login.microsoftonline.com" in url else queue.pop(0)
-        return post
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            pass
 
-    m.post = fake((202, b"", {}))
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        m.send(spec, None)
-    assert out.getvalue().startswith("SENT from juanito@calibercompletions.com to you@example.com"), out.getvalue()
-    assert calls[1][0] == "https://graph.microsoft.com/v1.0/users/juanito%40calibercompletions.com/sendMail"
-    assert json.loads(calls[1][1])["message"]["toRecipients"] == [{"emailAddress": {"address": "you@example.com"}}]
-    m.time.sleep = lambda s: None
-    m.post = fake((429, b"", {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}), (202, b"", {}))  # date form: no crash
-    with contextlib.redirect_stdout(io.StringIO()):
-        m.send(spec, None)
-    m.post = fake((403, b'{"error":{"code":"ErrorAccessDenied","message":"Access is denied."}}', {}))
-    exits(lambda: m.send(spec, None), "SETUP.md step 3")
-    m.post = fake((None, b"timed out", {}))
-    exits(lambda: m.send(spec, None), "OUTCOME UNKNOWN", code=2)
-    m.post = fake((503, b"", {}))
-    exits(lambda: m.send(spec, None), "Check Sent Items", code=2)
-    m.post = lambda url, data, headers: (401, b'{"error":"invalid_client","error_description":"AADSTS7000215: bad"}', {})
+        def starttls(self, context):
+            pass
+
+        def login(self, user, pw):
+            assert (user, pw) == ("user", "p4ss")
+            if fail_at == "login":
+                raise smtplib.SMTPAuthenticationError(535, b"Authentication Credentials Invalid")
+
+        def sendmail(self, sender, rcpts, data):
+            errors = {"drop": smtplib.SMTPServerDisconnected("Connection unexpectedly closed"),
+                      "rcpt": smtplib.SMTPRecipientsRefused({r: (550, b"no") for r in rcpts}),
+                      "garbled": smtplib.SMTPDataError(-1, b"unreadable reply"),
+                      "rejected": smtplib.SMTPDataError(554, b"Message rejected")}
+            if fail_at in errors:
+                raise errors[fail_at]
+            return {}
+
+        def quit(self):
+            pass
+
+    fake = types.ModuleType("smtplib")
+    fake.__dict__.update({k: getattr(smtplib, k) for k in dir(smtplib) if k.startswith("SMTP")})
+    fake.SMTP = FakeSMTP
+    real, sys.modules["smtplib"] = sys.modules["smtplib"], fake
+    argv, stdin, out = sys.argv, sys.stdin, io.StringIO()
+    sys.argv = ["-c", str(env), str(len(data) if size is None else size), *rcpts]
+    sys.stdin = io.TextIOWrapper(io.BytesIO(data))
     try:
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            m.send(spec, None)
+        with contextlib.redirect_stdout(out):
+            exec(m.RELAY, {"__name__": "__main__"})
     except SystemExit:
-        assert "invalid_client" in err.getvalue() and "s3cr3t" not in err.getvalue() and "Nothing was sent" in err.getvalue()
+        pass
+    finally:
+        sys.modules["smtplib"], sys.argv, sys.stdin = real, argv, stdin
+    assert "p4ss" not in out.getvalue() and "user" not in out.getvalue().replace("unusable", "")
+    return out.getvalue().strip()
+
+
+data, _ = m.build_mime(spec)
+assert relay(data) == "SENT refused=", relay(data)
+assert relay(b"", rcpts=()) == "OK login as no-reply@calibercompletions.com"  # check: log in, send nothing
+assert relay(data[:2000], size=len(data)).startswith("FAILED the message arrived cut off (2000 of")
+assert relay(data, "login").startswith("FAILED login: (535")
+assert relay(data, "rcpt").startswith("FAILED send:")
+assert relay(data, "rejected").startswith("FAILED send: (554")
+assert relay(data, "garbled").startswith("UNKNOWN send:")
+assert relay(data, "drop").startswith("UNKNOWN send: Connection unexpectedly closed")
+assert relay(data, sends_as="other@").startswith("FAILED the SMTP account sends as other@calibercompletions.com")
+tmp.cleanup()
+
+# send(): how each relay or ssh outcome is reported. Nothing is run for real.
+m.relay_cmd = lambda rcpts, size: ["ssh", "UBNT01", "python3 -c ..."]
+
+
+def answer(rc, out=b"", err=b""):
+    m.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, rc, out, err)
+
+
+def raises(exc):
+    def run(*a, **k):
+        raise exc
+    m.subprocess.run = run
+
+
+answer(0, b"SENT refused=\n")
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    m.send(spec, None)
+assert out.getvalue().startswith("SENT from Caliber IT <no-reply@calibercompletions.com> to you@example.com"), out.getvalue()
+answer(0, b"SENT refused=x@calibercompletions.com\n")
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    m.send(spec, None)
+assert "only they did not get it" in out.getvalue()
+for args, needle, code in [
+    ((0, b"FAILED login: (535, b'Authentication Credentials Invalid')\n"), "Nothing was sent", 1),
+    ((0, b"UNKNOWN send: Connection unexpectedly closed\n"), "OUTCOME UNKNOWN", 2),
+    ((255, b"", b"ssh: connect to host ubnt01 port 22: Connection timed out\n"), "Nothing was sent", 1),
+    ((255, b"", b"Host key verification failed.\n"), "Nothing was sent", 1),
+    ((255, b"", b"client_loop: send disconnect: Connection timed out\n"), "OUTCOME UNKNOWN", 2),
+    ((255, b"", b"Connection to ubnt01 closed by remote host.\n"), "OUTCOME UNKNOWN", 2),
+]:
+    answer(*args)
+    exits(lambda: m.send(spec, None), needle, code)
+raises(subprocess.TimeoutExpired("ssh", 100))
+exits(lambda: m.send(spec, None), "OUTCOME UNKNOWN", code=2)
+raises(FileNotFoundError("ssh"))
+exits(lambda: m.send(spec, None), "Nothing was sent")
+answer(0, b"OK login as no-reply@calibercompletions.com\n")
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    m.check_login()
+assert out.getvalue().startswith("SMTP OK login as no-reply@calibercompletions.com on UBNT01 over ssh")
+raises(subprocess.TimeoutExpired("ssh", 60))
+exits(m.check_login, "no answer from UBNT01")
 
 print("selftest OK")

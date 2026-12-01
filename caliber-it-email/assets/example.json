@@ -1,5 +1,6 @@
 {
   "to": ["you@example.com"],
+  "reply_to": ["it-help@example.com"],
   "subject": "Set up Microsoft Authenticator by Friday, Dec 12",
   "preheader": "Takes about 5 minutes on your phone. From Dec 15, sign-in asks for it.",
   "label": "IT Team",

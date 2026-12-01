@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Build and send Caliber-branded IT emails through Microsoft Graph, from the IT mailbox.
+"""Build and send Caliber-branded IT emails from no-reply@calibercompletions.com (Amazon SES SMTP).
 
   it_mail.py build SPEC.json [--out DIR] [--render]   preview HTML (and PNGs) plus the wording check
   it_mail.py send  SPEC.json --test ADDRESS          one copy to ADDRESS only, subject marked [TEST]
   it_mail.py send  SPEC.json --yes                   the real send to the spec's recipients
+  it_mail.py check                                   log in to the SMTP account, send nothing
   (send with neither flag prints what it would send and stops)
 
-Credentials: GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET from the environment or
-~/.config/caliber-it-email/graph.env (mode 600). Stdlib only. Spec format: ../assets/example.json.
+The message is built here; the SES SMTP account in ~/.config/pulse-ops-standup/smtp.env sends it.
+Off that host the script pipes the message to it over `ssh UBNT01`, so the password never leaves it.
+Stdlib only. Spec format: ../assets/example.json.
 """
-import argparse, base64, html, http.client, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, base64, email.policy, email.utils, html, json, re, shlex, subprocess, sys, urllib.parse
+from email.message import EmailMessage
 from pathlib import Path
 
-SENDER = "juanito@calibercompletions.com"
+SENDER, SENDER_NAME = "no-reply@calibercompletions.com", "Caliber IT"
 DOMAIN = "calibercompletions.com"
-CONFIG = Path("~/.config/caliber-it-email/graph.env").expanduser()
+MAIL_HOST = "UBNT01"  # ssh alias of the machine holding the SMTP settings
+SMTP_ENV = "~/.config/pulse-ops-standup/smtp.env"
+MAX_RECIPIENTS = 50  # Amazon SES limit per message
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "caliber-header.png"
-LOGO_CID = "caliber-logo"
+LOGO_CID = "caliber-logo@calibercompletions.com"
 MAX_LABEL = 30  # button text; Outlook draws buttons at a fixed size
 
 # Caliber email look, taken from the Pulse portal emails: dark header, red rule, Proxima Nova/Calibri.
@@ -152,8 +157,12 @@ def check(spec, sending=False, allow=(), external=False):
         addrs[k] = v
     if sending and not (addrs["to"] or addrs["cc"] or addrs["bcc"]):
         add("no recipients: set 'to', 'cc' or 'bcc'")
+    if not addrs["reply_to"]:
+        add("'reply_to' is required: the sender is no-reply@, so replies need a person or team (usually the requester)")
     if len(addrs["to"]) + len(addrs["cc"]) > 10:
         add("more than 10 addresses in to/cc: send to a group address or put people in bcc")
+    if len(addrs["to"]) + len(addrs["cc"]) + len(addrs["bcc"]) > MAX_RECIPIENTS:
+        add(f"more than {MAX_RECIPIENTS} recipients: Amazon SES takes {MAX_RECIPIENTS} per message, use a group address")
     if sending and not external:
         outside = [x for v in addrs.values() for x in v if not x.lower().endswith("@" + DOMAIN)]
         if outside:
@@ -359,7 +368,7 @@ def action_card(a, reply_addr):
 
 def build_html(spec, logo_src):
     s = spec
-    reply_addr = (s.get("reply_to") or [SENDER])[0]
+    reply_addr = s["reply_to"][0]
     pre = (f'<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;'
            f'color:{PAGE};">{html.escape(s["preheader"])}' + "&#8199;&#847;" * 40 + '</div>') if s.get("preheader") else ""
     intro = "".join(p(t) for t in s.get("intro") or [])
@@ -410,113 +419,204 @@ def build_html(spec, logo_src):
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
   <tr><td class="px" style="padding:18px 40px 0;font-family:{FONT};font-size:12px;line-height:1.6;color:{MUTED};">
-    Sent by the Caliber IT team from {SENDER}.<br>Caliber Completion Services</td></tr>
+    Sent by the Caliber IT team. Replies go to {html.escape(reply_addr)}.<br>Caliber Completion Services</td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
 </body></html>'''
 
 
-# ---------- Graph ----------
-def creds():
-    """GRAPH_* from the environment over the config file. Never printed."""
+# ---------- SMTP ----------
+def plain(t):
+    """Body markup as plain text: links become "label (address)", bold loses its stars."""
+    t = LINK_RE.sub(lambda m: f"{m.group(1)} ({m.group(2).removeprefix('mailto:').removeprefix('tel:')})", t)
+    return BOLD_RE.sub(r"\1", t)
+
+
+def build_text(spec):
+    """The plain-text part, for clients and previews that skip HTML."""
+    s, a = spec, spec.get("action") or {}
+    out = [plain(s["title"]), ""] + [plain(t) + "\n" for t in s.get("intro") or []]
+    if a:
+        out.append("ACTION NEEDED" + (f", by {plain(a['deadline'])}" if a.get("deadline") else "")
+                   + f": {plain(a.get('title') or 'What you need to do')}")
+        if a.get("time"):
+            out.append(plain(a["time"]))
+        out += [f"{n}. {plain(t)}" for n, t in enumerate(a.get("steps") or [], 1)]
+        if a.get("button"):
+            out.append(f"{a['button']['label']}: {a['button']['url'].removeprefix('mailto:')}")
+        if a.get("confirm"):
+            out.append(f"When you finish, email {s['reply_to'][0]} with the subject: {a['confirm']['subject']}")
+        out.append("")
+    for sec in s.get("sections") or []:
+        out.append(plain(sec["title"]).upper())
+        for b in sec.get("blocks") or []:
+            kind = b["type"]
+            if kind in ("p", "note"):
+                out.append(plain(b["text"]))
+            elif kind == "bullets":
+                out += [f"- {plain(t)}" for t in b["items"]]
+            elif kind == "steps":
+                out += [f"{n}. {plain(t)}" for n, t in enumerate(b["items"], 1)]
+            elif kind == "details":
+                out += [f"{plain(k)}: {plain(v)}" for k, v in b["rows"]]
+            else:
+                out.append(f"{b['label']}: {b['url'].removeprefix('mailto:')}")
+        out.append("")
+    out += [plain(t) + "\n" for t in s.get("closing") or []]
+    out += [plain(t) for t in s.get("signoff") or ["Thanks,", "Caliber IT"]]
+    return "\n".join(out) + f"\n\n--\nSent by the Caliber IT team. Replies go to {s['reply_to'][0]}.\n"
+
+
+def build_mime(spec, test_to=None):
+    """(message bytes, envelope recipients). A test goes to test_to only, subject marked, no cc or bcc."""
+    to = [test_to] if test_to else spec.get("to", [])
+    cc, bcc = ([], []) if test_to else (spec.get("cc", []), spec.get("bcc", []))
+    msg = EmailMessage()
+    msg["Subject"] = ("[TEST] " if test_to else "") + " ".join(spec["subject"].split())
+    msg["From"] = email.utils.formataddr((SENDER_NAME, SENDER))
+    msg["To"] = ", ".join(to) if to or cc else "undisclosed-recipients:;"
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    msg["Reply-To"] = ", ".join(spec["reply_to"])
+    msg["Date"] = email.utils.formatdate(localtime=True)
+    msg["Message-ID"] = email.utils.make_msgid(domain=DOMAIN)
+    if spec.get("importance", "normal") != "normal":
+        msg["Importance"] = spec["importance"].capitalize()
+        msg["X-Priority"] = "1" if spec["importance"] == "high" else "5"
+    msg.set_content(build_text(spec), cte="quoted-printable")
+    msg.add_alternative(build_html(spec, f"cid:{LOGO_CID}"), subtype="html", cte="quoted-printable")
+    msg.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>",
+                                     filename=LOGO.name, disposition="inline")
+    seen, rcpts = set(), []
+    for a in to + cc + bcc:  # each address once, whatever its case
+        if a.lower() not in seen:
+            seen.add(a.lower())
+            rcpts.append(a)
+    return msg.as_bytes(policy=email.policy.SMTP), rcpts
+
+
+# Runs where the SMTP settings live: argv = settings path, message size, recipients; stdin = the message.
+# Prints one line: SENT, FAILED (nothing went out), UNKNOWN (cut off mid-send) or OK (login check).
+# Never prints a setting.
+RELAY = r'''
+import email, email.utils, os, smtplib, ssl, sys
+path, size, rcpts = os.path.expanduser(sys.argv[1]), int(sys.argv[2]), sys.argv[3:]
+try:
     vals = {}
-    if CONFIG.exists():
-        if CONFIG.stat().st_mode & 0o077:
-            die(f"{CONFIG} can be read by other users. Run: chmod 600 {CONFIG}")
-        for line in CONFIG.read_text().splitlines():
-            line = line.strip().removeprefix("export ")
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                vals[k.strip()] = v.strip().strip("'\"")
-    keys = ("GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET")
-    got = [os.environ.get(k) or vals.get(k) for k in keys]
-    missing = [k for k, v in zip(keys, got) if not v]
-    if missing:
-        die(f"missing {', '.join(missing)}. The user puts them in {CONFIG} (see SETUP.md).")
-    return tuple(got)
+    for line in open(path):
+        line = line.strip()
+        line = line[7:] if line.startswith("export ") else line
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            vals[k.strip()] = v.strip().strip("\"'")
+    p = "PULSE_CLOUD_PORTAL_"
+    host, port = vals[p + "SMTP_HOST"], int(vals[p + "SMTP_PORT"])
+    user, pw = vals[p + "SMTP_USERNAME"], vals[p + "SMTP_PASSWORD"]
+    sender = email.utils.parseaddr(vals[p + "MAIL_FROM"])[1]
+except Exception as e:
+    print("FAILED no usable SMTP settings in %s (%s)" % (path, type(e).__name__))
+    sys.exit(0)
+msg = sys.stdin.buffer.read()
+if len(msg) != size:
+    print("FAILED the message arrived cut off (%d of %d bytes)" % (len(msg), size))
+    sys.exit(0)
+if rcpts and email.utils.parseaddr(email.message_from_bytes(msg)["From"] or "")[1].lower() != sender.lower():
+    print("FAILED the SMTP account sends as %s, not the message's From" % sender)
+    sys.exit(0)
+stage = "connect"
+try:
+    s = smtplib.SMTP_SSL(host, port, timeout=30) if port == 465 else smtplib.SMTP(host, port, timeout=30)
+    if port != 465:
+        s.starttls(context=ssl.create_default_context())
+    stage = "login"
+    s.login(user, pw)
+    if not rcpts:  # login check only
+        s.quit()
+        print("OK login as %s" % sender)
+        sys.exit(0)
+    stage = "send"
+    refused = s.sendmail(sender, rcpts, msg)
+except smtplib.SMTPDataError as e:  # a real 4xx/5xx = refused; anything else = no readable answer
+    print("%s %s: %s" % ("FAILED" if 400 <= e.smtp_code <= 599 else "UNKNOWN", stage, str(e)[:300]))
+    sys.exit(0)
+except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPAuthenticationError,
+        smtplib.SMTPNotSupportedError, smtplib.SMTPHeloError) as e:
+    print("FAILED %s: %s" % (stage, str(e)[:300]))
+    sys.exit(0)
+except Exception as e:
+    print("%s %s: %s" % ("UNKNOWN" if stage == "send" else "FAILED", stage, (str(e) or type(e).__name__)[:300]))
+    sys.exit(0)
+try:
+    s.quit()
+except Exception:
+    pass
+print("SENT refused=" + ",".join(sorted(refused)))
+'''
 
 
-def payload(spec, body_html, test_to=None):
-    rec = lambda addrs: [{"emailAddress": {"address": a}} for a in addrs]
-    msg = {"subject": ("[TEST] " if test_to else "") + " ".join(spec["subject"].split()),
-           "body": {"contentType": "HTML", "content": body_html},
-           "toRecipients": rec([test_to] if test_to else spec.get("to", [])),
-           "importance": spec.get("importance", "normal"),
-           "attachments": [{"@odata.type": "#microsoft.graph.fileAttachment", "name": LOGO.name,
-                            "contentType": "image/png", "contentBytes": base64.b64encode(LOGO.read_bytes()).decode(),
-                            "contentId": LOGO_CID, "isInline": True}]}
-    if not test_to:
-        for k, g in (("cc", "ccRecipients"), ("bcc", "bccRecipients")):
-            if spec.get(k):
-                msg[g] = rec(spec[k])
-    if spec.get("reply_to"):
-        msg["replyTo"] = rec(spec["reply_to"])
-    return {"message": msg, "saveToSentItems": True}
+def relay_cmd(rcpts, size):
+    """Run the relay here when this machine holds the SMTP settings, else on MAIL_HOST over ssh."""
+    args = ["-c", RELAY, SMTP_ENV, str(size), *rcpts]
+    if Path(SMTP_ENV).expanduser().is_file():
+        return [sys.executable, *args]
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", MAIL_HOST, shlex.join(["python3", *args])]
 
 
-def post(url, data, headers):
-    """(status, body, headers). status None = no answer (connection failed, dropped or timed out)."""
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+# ssh messages that only appear when it never reached the other side (so the relay never ran).
+SSH_NEVER_CONNECTED = re.compile(r"^ssh: (connect to host|Could not resolve)|Permission denied \(|"
+                                 r"^Host key verification failed", re.M)
+
+
+def run_relay(rcpts, data, timeout):
+    """(command, completed process). Raises nothing for a missing ssh binary: that is reported here."""
+    cmd = relay_cmd(rcpts, len(data))
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e:
-        return e.code, e.read(), e.headers
-    except (OSError, http.client.HTTPException) as e:
-        return None, str(getattr(e, "reason", e)).encode(), {}
+        return cmd, subprocess.run(cmd, input=data, capture_output=True, timeout=timeout)
+    except FileNotFoundError:
+        die(f"cannot run {cmd[0]}. Nothing was sent.")
 
 
-def jload(body):
+def check_login():
+    """Connect and log in to the SMTP account, send nothing."""
     try:
-        return json.loads(body or b"{}")
-    except ValueError:
-        return {}
-
-
-HINTS = {
-    "ErrorAccessDenied": "the app may not send as {sender}: check its Mail.Send role and mailbox scope (SETUP.md step 3).",
-    "ErrorSendAsDenied": "the app may not send as {sender} (SETUP.md step 3).",
-    "ErrorInvalidUser": "{sender} is not a mailbox in this tenant (SETUP.md step 1).",
-    "ResourceNotFound": "{sender} is not a mailbox in this tenant (SETUP.md step 1).",
-    "MailboxNotEnabledForRESTAPI": "{sender} has no Exchange Online mailbox (SETUP.md step 1).",
-    "InvalidAuthenticationToken": "Graph refused the token: check the tenant and client IDs.",
-    "ErrorInvalidRecipients": "a recipient address was refused: check the spec's addresses.",
-}
+        cmd, r = run_relay([], b"", 60)
+    except subprocess.TimeoutExpired:
+        die(f"SMTP check got no answer from {MAIL_HOST} within 60 seconds")
+    lines = r.stdout.decode(errors="replace").strip().splitlines()
+    err = r.stderr.decode(errors="replace").strip().splitlines()
+    where = f"{MAIL_HOST} over ssh" if cmd[0] == "ssh" else "this machine"
+    if lines and lines[-1].startswith("OK"):
+        print(f"SMTP {lines[-1]} on {where}. Nothing was sent.")
+    elif lines:
+        die(f"SMTP check on {where} failed: {lines[-1][:200]}")
+    else:
+        die(f"could not run the check on {where}: {(err or ['exit code %d' % r.returncode])[-1][:200]}")
 
 
 def send(spec, test_to):
-    tenant, client, secret = creds()
-    st, body, _ = post(f"https://login.microsoftonline.com/{urllib.parse.quote(tenant)}/oauth2/v2.0/token",
-                       urllib.parse.urlencode({"client_id": client, "client_secret": secret, "grant_type": "client_credentials",
-                                               "scope": "https://graph.microsoft.com/.default"}).encode(),
-                       {"Content-Type": "application/x-www-form-urlencoded"})
-    if st is None:
-        die(f"cannot reach login.microsoftonline.com ({body.decode(errors='replace')[:120]}). Nothing was sent.")
-    token = jload(body).get("access_token")
-    if st != 200 or not token:
-        e = jload(body)
-        first = (e.get("error_description") or "").splitlines()[:1]
-        die(f"token request failed ({st}): {e.get('error', '?')}: {first[0][:200] if first else ''}. Nothing was sent.")
-    data = json.dumps(payload(spec, build_html(spec, f"cid:{LOGO_CID}"), test_to)).encode()
-    url = f"https://graph.microsoft.com/v1.0/users/{urllib.parse.quote(SENDER)}/sendMail"
-    hdrs = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    st, body, h = post(url, data, hdrs)
-    if st == 429:  # throttled = not processed, so one retry cannot double-send
-        wait = h.get("Retry-After", "")
-        time.sleep(min(int(wait), 30) if wait.isdigit() else 10)
-        st, body, h = post(url, data, hdrs)
-    if st is None or st >= 500:
-        die(f"OUTCOME UNKNOWN ({st or body.decode(errors='replace')[:120]}): the email may have gone out. "
-            f"Check Sent Items in {SENDER} before sending again.", 2)
-    if st != 202:
-        e = jload(body).get("error") or {}
-        code = e.get("code", "?")
-        die(f"Graph refused the send ({st} {code}): {e.get('message', '')[:300]}. Nothing was sent.\n  "
-            + HINTS.get(code, "see SETUP.md").format(sender=SENDER))
-    who = [test_to] if test_to else spec.get("to", []) + spec.get("cc", [])
-    n_bcc = 0 if test_to else len(spec.get("bcc", []))
-    print(f"SENT from {SENDER} to {', '.join(who) or '-'}" + (f" (+{n_bcc} bcc)" if n_bcc else ""))
+    data, rcpts = build_mime(spec, test_to)
+    try:  # well under the 120 s a coding agent's shell allows, so the outcome is always printed
+        cmd, r = run_relay(rcpts, data, 100)
+    except subprocess.TimeoutExpired:
+        die("OUTCOME UNKNOWN (no answer within 100 seconds): the email may have gone out. "
+            "Ask one recipient before sending again.", 2)
+    lines = r.stdout.decode(errors="replace").strip().splitlines()
+    last = lines[-1] if lines else ""
+    if last.startswith("SENT"):
+        refused = last.partition("refused=")[2]
+        print(f"SENT from {SENDER_NAME} <{SENDER}> to {', '.join(rcpts)}")
+        if refused:
+            print(f"WARNING: the server refused {refused}; only they did not get it. "
+                  "Resend to just those addresses, never the whole list.")
+        return
+    if last.startswith("FAILED"):
+        die(f"{last[7:]}. Nothing was sent.")
+    err = r.stderr.decode(errors="replace").strip()
+    why = err.splitlines()[-1][:200] if err else f"exit code {r.returncode}"
+    if cmd[0] == "ssh" and r.returncode == 255 and not lines and SSH_NEVER_CONNECTED.search(err):
+        die(f"cannot reach {MAIL_HOST} over ssh ({why}). Nothing was sent.")
+    die(f"OUTCOME UNKNOWN ({last or why}): the email may have gone out. Ask one recipient before sending again.", 2)
 
 
 # ---------- CLI ----------
@@ -554,8 +654,8 @@ def render(page, stem):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("build", "send"))
-    ap.add_argument("spec")
+    ap.add_argument("cmd", choices=("build", "send", "check"), help="check: log in to the SMTP account, send nothing")
+    ap.add_argument("spec", nargs="?")
     ap.add_argument("--out", help="build: folder for the preview (default: next to the spec)")
     ap.add_argument("--render", action="store_true", help="build: also save desktop and phone PNGs (needs playwright)")
     ap.add_argument("--test", metavar="ADDRESS", help="send: one copy to ADDRESS only, subject marked [TEST]")
@@ -564,6 +664,10 @@ def main():
     ap.add_argument("--allow", action="append", default=[], metavar="WORD",
                     help="accept one flagged word or phrase as written (repeatable): only the plain, exact term")
     a = ap.parse_args()
+    if a.cmd == "check":
+        return check_login()
+    if not a.spec:
+        ap.error(f"{a.cmd} needs a spec file")
     spec = load(a.spec)
     errs = check(spec, sending=a.cmd == "send" and not a.test, allow=a.allow, external=a.external)
     if a.test and not valid_email(a.test):
@@ -586,7 +690,8 @@ def main():
         send(spec, a.test)
     else:
         print("Dry run. Nothing sent (add --test ADDRESS or --yes):")
-        print(f"  from: {SENDER}")
+        via = "this machine" if relay_cmd([], 0)[0] != "ssh" else f"{MAIL_HOST} over ssh"
+        print(f"  from: {SENDER_NAME} <{SENDER}>, Amazon SES SMTP on {via}")
         for k in ("to", "cc", "bcc", "reply_to"):
             if spec.get(k):
                 print(f"  {k}: {', '.join(spec[k])}")

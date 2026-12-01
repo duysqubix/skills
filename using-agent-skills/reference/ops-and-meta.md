@@ -35,7 +35,7 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 | Meta | `find-skills` | "Is there a skill for X?" — discover and install a skill that doesn't exist locally yet |
 | Meta | `write-a-skill` | No skill exists and none is installable — author one with proper structure and progressive disclosure |
 | Ops | `bw-secrets` | Create / modify / remove Bitwarden items, including shared org collections, via the `bw` CLI |
-| Ops | `caliber-it-email` | Send a Caliber-branded email as the IT team (`juanito@calibercompletions.com`) through Microsoft Graph: wording checked for AI filler, a one-click action for the reader, test send first |
+| Ops | `caliber-it-email` | Send a Caliber-branded email as the IT team from `no-reply@calibercompletions.com` (SES SMTP on UBNT01): wording checked for AI filler, a one-click action for the reader, test send first |
 | Ops | `update-opencode` | Update Opencode and the Oh-My-OpenAgent plugin |
 
 **Routing:** `find-skills` → `write-a-skill` is the escape hatch when the decision tree dead-ends — search before authoring. `to-issues` decomposes into the *tracker*; `planning-and-task-breakdown` decomposes into *work steps*; run planning first, then `to-issues` to file them.
