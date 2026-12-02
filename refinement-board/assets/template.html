@@ -9,7 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <!-- refinement-board template. Replace every SAMPLE block; keep the strip, the class names and the script.
      Threads: <div class="thread" data-item="ID" data-name="Label"></div> inside a .card (id=ID) or a .rows li (id=ID).
-     Decisions: <fieldset class="dec" data-q="ID"> with radio inputs, one <textarea> and a <div class="st">. -->
+     Decisions are NOT written here: seed them in the db collection `questions` after publishing (see REFERENCE.md).
+     A question with `item: "<card or row id>"` shows inside that card; one without shows in #decs-top. -->
 <style>
 /* VOICE work: a backlog review for its owner, scanned fast, decided in place
    IDEA a survey map's route card: proposed items as stations, a comment thread at each
@@ -129,7 +130,7 @@ textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;
     <p class="lede">SAMPLE: 3 proposed items from your notes. Comment on any item, chat-style, and I reply under it when you say so in chat. Magenta means waiting on me, brown means your turn. Press "Ready to file" once an item is final.</p>
    </div>
    <div>
-    <div class="act"><span class="chip" id="prog">0 of 1 decisions answered</span><button type="button" id="next">Go to the next decision</button></div>
+    <div class="act"><span class="chip" id="prog" hidden>0 of 0 decisions answered</span><button type="button" id="next" hidden>Go to the next decision</button></div>
     <div class="load" id="load">Loading saved answers…</div>
    </div>
   </div>
@@ -157,14 +158,7 @@ textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;
   <h2>Now</h2>
   <p class="sub">SAMPLE: the items you flagged come first.</p>
 
-  <fieldset class="dec" data-q="sample-choice">
-   <legend>Decision 1. SAMPLE: which way should item 1 go?</legend>
-   <p class="ctx">One line of context: what was said, and where (source and time).</p>
-   <label class="opt"><input type="radio" name="sample-choice" value="a"><span><b>Option A</b><span class="rec">Recommended</span><small>Why it is the better pick, in a few words.</small></span></label>
-   <label class="opt"><input type="radio" name="sample-choice" value="b"><span><b>Option B</b><small>What it costs.</small></span></label>
-   <textarea aria-label="Note for decision 1" placeholder="Note (optional)"></textarea>
-   <div class="st" aria-live="polite"></div>
-  </fieldset>
+  <div id="decs-top"></div>
 
   <article class="card" id="i1">
    <div class="head"><h3>1. SAMPLE: a flagged item's title, said as the change</h3><div class="tags"><span class="tag star">★ starred</span><span class="tag">Tracker name</span><span class="tag">new</span><span class="tag">P1</span></div></div>
@@ -227,79 +221,94 @@ textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;
 
 <script>
 {
-const sets=[...document.querySelectorAll("fieldset.dec[data-q]")];
-const ids=sets.map(f=>f.dataset.q);
 const prog=document.getElementById("prog");
 const nextBtn=document.getElementById("next");
 const load=document.getElementById("load");
-const state={};
+const decTop=document.getElementById("decs-top");
+const qs={};
 const chains={};
 let db=null;
 let canWrite=true;
-function paint(){
- if(!sets.length){prog.hidden=true;nextBtn.hidden=true;return;}
- let n=0;
- for(const f of sets){const s=state[f.dataset.q];const done=!!(s&&(s.choice||s.note));f.classList.toggle("done",done);if(done)n++;}
- prog.textContent=n+" of "+sets.length+" decisions answered";
- nextBtn.hidden=n===sets.length;
-}
-function fill(id,s){
- const f=sets.find(x=>x.dataset.q===id);
- if(!f)return;
- for(const r of f.querySelectorAll("input[type=radio]"))r.checked=r.value===s.choice;
- const t=f.querySelector("textarea");
- if(t&&document.activeElement!==t)t.value=s.note;
-}
-function say(f,msg){const o=f.querySelector(".st");if(o)o.textContent=msg;}
 function queue(id,fn){const p=(chains[id]||Promise.resolve()).catch(()=>{}).then(fn);chains[id]=p;return p;}
-async function save(f){
- const id=f.dataset.q;
- const r=f.querySelector("input:checked");
- const t=f.querySelector("textarea");
- const choice=r?r.value:"";
- const note=t?t.value.trim():"";
- const old=state[id];
- if(old&&old.choice===choice&&old.note===note)return;
- state[id]={choice,note};
- paint();
- if(!db){say(f,"Not saved: answers save only on claude.ai, signed in.");return;}
- if(!canWrite){say(f,"Read-only for you: only the page's owner or an editor can answer.");return;}
- const lb=r?r.closest("label").querySelector("b"):null;
- const body={title:f.querySelector("legend").textContent.trim(),choice,choiceLabel:lb?lb.textContent:"",note,savedAt:new Date().toISOString()};
- say(f,"Saving…");
- try{await queue(id,()=>db.doc("questions/"+id).set(body));say(f,"Saved");}
- catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;say(f,"Read-only for you: only the page's owner or an editor can answer.");}else{say(f,"Not saved. Try again.");}}
-}
-for(const f of sets){
- for(const r of f.querySelectorAll("input[type=radio]"))r.addEventListener("change",()=>save(f));
- const t=f.querySelector("textarea");
- if(!t)continue;
+function answered(q){const a=q.data.answer||{};return !!(a.choice||a.note);}
+function sig(d){return JSON.stringify([d.title,d.context,d.item,d.options]);}
+function decHost(item){const c=typeof item==="string"&&item?document.getElementById(item):null;return c&&(c.classList.contains("card")||c.matches(".rows > li"))?c:decTop;}
+function decEl(id,d){
+ const f=document.createElement("fieldset");
+ f.className="dec";f.dataset.q=id;
+ const lg=document.createElement("legend");lg.textContent=typeof d.title==="string"?d.title:id;f.append(lg);
+ if(typeof d.context==="string"&&d.context){const p=document.createElement("p");p.className="ctx";p.textContent=d.context;f.append(p);}
+ (Array.isArray(d.options)?d.options:[]).forEach(o=>{
+  if(!o||typeof o!=="object")return;
+  const l=document.createElement("label");l.className="opt";
+  const r=document.createElement("input");r.type="radio";r.name="q-"+id;r.value=String(o.id??"");
+  const s2=document.createElement("span");const b2=document.createElement("b");b2.textContent=String(o.label??o.id??"");s2.append(b2);
+  if(o.recommended){const rec=document.createElement("span");rec.className="rec";rec.textContent="Recommended";s2.append(rec);}
+  if(o.detail){const sm=document.createElement("small");sm.textContent=String(o.detail);s2.append(sm);}
+  l.append(r,s2);f.append(l);
+  r.addEventListener("change",()=>save(id));
+ });
+ const t=document.createElement("textarea");t.placeholder="Note (optional; a note alone also counts)";t.setAttribute("aria-label","Note for "+lg.textContent);f.append(t);
  let timer=0;
- t.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>save(f),1200);});
- t.addEventListener("change",()=>{clearTimeout(timer);save(f);});
+ t.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>save(id),1200);});
+ t.addEventListener("change",()=>{clearTimeout(timer);save(id);});
+ const st=document.createElement("div");st.className="st";st.setAttribute("aria-live","polite");f.append(st);
+ return f;
+}
+function place(q){const h=decHost(q.data.item);const th=h.querySelector(":scope > .thread");if(th)h.insertBefore(q.el,th);else h.append(q.el);}
+function fillQ(q){
+ const a=q.data.answer||{};
+ for(const r of q.el.querySelectorAll("input[type=radio]"))r.checked=r.value===a.choice;
+ const t=q.el.querySelector("textarea");
+ if(document.activeElement!==t)t.value=typeof a.note==="string"?a.note:"";
+ q.el.classList.toggle("done",answered(q));
+}
+function ordered(){return Object.values(qs).sort((x,y)=>(+x.data.order||0)-(+y.data.order||0));}
+function paint(){
+ const all=ordered();
+ if(!all.length){prog.hidden=true;nextBtn.hidden=true;return;}
+ const n=all.filter(answered).length;
+ prog.hidden=false;
+ prog.textContent=n+" of "+all.length+" decisions answered";
+ nextBtn.hidden=n===all.length;
+}
+async function save(id){
+ const q=qs[id];
+ if(!q)return;
+ const r=q.el.querySelector("input:checked"),t=q.el.querySelector("textarea"),st=q.el.querySelector(".st");
+ const choice=r?r.value:"",note=t.value.trim(),a=q.data.answer||{};
+ if((a.choice||"")===choice&&(a.note||"")===note)return;
+ if(!db){st.textContent="Not saved: answers save only on claude.ai, signed in.";return;}
+ if(!canWrite){st.textContent="Read-only for you: only the page's owner or an editor can answer.";return;}
+ st.textContent="Saving…";
+ try{await queue(id,()=>db.doc("questions/"+id).update({answer:{choice,note,at:new Date().toISOString()}}));st.textContent="Saved";}
+ catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;st.textContent="Read-only for you: only the page's owner or an editor can answer.";}else{st.textContent="Not saved. Try again.";}}
 }
 nextBtn.addEventListener("click",()=>{
- const f=sets.find(x=>!x.classList.contains("done"));
- if(!f)return;
+ const q=ordered().find(x=>!answered(x));
+ if(!q)return;
  const smooth=!matchMedia("(prefers-reduced-motion: reduce)").matches;
- f.scrollIntoView({behavior:smooth?"smooth":"auto",block:"center"});
- const first=f.querySelector("input");
+ q.el.scrollIntoView({behavior:smooth?"smooth":"auto",block:"center"});
+ const first=q.el.querySelector("input,textarea");
  if(first)first.focus({preventScroll:true});
 });
-paint();
 (async()=>{
- if(!sets.length){load.textContent="";return;}
  const timer=setTimeout(()=>{load.textContent="Saved answers can't be reached yet.";},10000);
  try{db=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){db=null;}
  if(!db){clearTimeout(timer);load.textContent="Answers save only on claude.ai, signed in.";return;}
  db.collection("questions").onSnapshot(snap=>{
   if(!snap.metadata.fromCache){clearTimeout(timer);load.textContent="";}
+  const seen=new Set();
   for(const d of snap.docs){
-   if(!ids.includes(d.id))continue;
-   const x=d.data()||{};
-   state[d.id]={choice:typeof x.choice==="string"?x.choice:"",note:typeof x.note==="string"?x.note:""};
-   fill(d.id,state[d.id]);
+   const data=d.data()||{};
+   seen.add(d.id);
+   const q=qs[d.id];
+   if(!q){qs[d.id]={data,el:decEl(d.id,data)};place(qs[d.id]);}
+   else if(sig(q.data)!==sig(data)){const old=q.el;q.data=data;q.el=decEl(d.id,data);old.replaceWith(q.el);if(decHost(data.item)!==q.el.parentNode)place(q);}
+   else q.data=data;
+   fillQ(qs[d.id]);
   }
+  for(const id of Object.keys(qs))if(!seen.has(id)){qs[id].el.remove();delete qs[id];}
   paint();
  },()=>{clearTimeout(timer);load.textContent="Saved answers can't be reached.";});
 })();

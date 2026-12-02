@@ -5,7 +5,8 @@
 #   Writes <out-dir>/preview.html (the page plus a stand-in for claude.ai's db and user),
 #   <out-dir>/top.png (strip, header, picture) and <out-dir>/items.png (header hidden, so the
 #   first cards and their threads show). The stand-in gives the first four threads one of
-#   each status: waiting on Claude, your turn, ready to file, settled.
+#   each status (waiting on Claude, your turn, ready to file, settled) and adds two sample
+#   questions: one answered inside the first card, one open at the top.
 # Needs: python3 and a headless Chromium (Playwright's chrome-headless-shell, or chromium /
 #   google-chrome on PATH). Exit 2 = no browser found, 3 = bad arguments.
 set -euo pipefail
@@ -41,11 +42,13 @@ window.claude={use:async(name)=>{
  if(items[1]){N.push({id:"p2",d:{item:items[1],who:"person",text:"Sample comment: split this in two.",at:ago(40),by:"me",owner:true}});N.push({id:"c2",d:{item:items[1],who:"claude",text:"Sample reply: split into two items. Which one goes first?",at:ago(35)}});}
  if(items[2])N.push({id:"p3",d:{item:items[2],who:"person",text:"Ready to file.",final:true,at:ago(20),by:"me",owner:true}});
  if(items[3])N.push({id:"c4",d:{item:items[3],who:"claude",text:"Sample reply: filed as ABC-123.",settled:true,at:ago(10)}});
- const Q=[...document.querySelectorAll("fieldset.dec[data-q]")].slice(0,1).map(f=>({id:f.dataset.q,d:{choice:(f.querySelector("input[type=radio]")||{}).value||"",note:"Sample note"}}));
+ const opts=[{id:"a",label:"Option A",detail:"Why it is the better pick.",recommended:true},{id:"b",label:"Option B",detail:"What it costs."}];
+ const Q=[{id:"q1",d:{order:1,title:"Decision 1. Sample: which way should this item go?",context:"One line of context, with its source.",item:items[0]||"",options:opts,answer:{choice:"a",note:"Sample note",at:ago(5)}}},
+          {id:"q2",d:{order:2,title:"Decision 2. Sample: an open question for the whole list",context:"Shown at the top because it names no item.",options:opts}}];
  const meta={fromCache:false,hasPendingWrites:false};
  const snap=a=>({metadata:meta,docs:a.map(x=>({id:x.id,exists:true,data:()=>x.d,metadata:meta}))});
  if(name==="user")return{id:async()=>"me",isOwner:async()=>true};
- if(name==="db")return{collection:c=>({onSnapshot:cb=>{setTimeout(()=>cb(snap(c==="notes"?N:c==="questions"?Q:[])),50);return()=>{};},add:async()=>({})}),doc:()=>({set:async()=>{},delete:async()=>{}})};
+ if(name==="db")return{collection:c=>({onSnapshot:cb=>{setTimeout(()=>cb(snap(c==="notes"?N:c==="questions"?Q:[])),50);return()=>{};},add:async()=>({})}),doc:()=>({set:async()=>{},update:async()=>{},delete:async()=>{}})};
  return null;}};
 </script>'''
 html = src.replace("</head>", stub + "\n</head>", 1)

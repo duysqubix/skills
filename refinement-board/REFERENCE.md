@@ -4,12 +4,20 @@
 
 The page declares `{"db": {}, "user": {}}`. The default rules apply: signed-in viewers read, Contributors and up write.
 
-**Decisions.** `questions/<id>`: one document per `fieldset.dec[data-q="<id>"]`. The page writes it when the user picks an option or types a note:
+**Decisions.** `questions/<id>`: one document per question. Claude seeds it with `db_write` (`set`) after the page declares `db`; the page draws it and writes only `answer` (an `update`):
 
 ```json
-{"title": "Decision 2. Where does the new button go?", "choice": "footer-left",
- "choiceLabel": "Bottom-left of every tab", "note": "", "savedAt": "2026-12-02T21:32:38.422Z"}
+{"order": 2, "title": "Decision 2. Where does the new button go?",
+ "context": "One line: what was said, and where.", "item": "i6",
+ "options": [{"id": "footer-left", "label": "Bottom-left of every tab", "detail": "One place, on every tab.", "recommended": true},
+             {"id": "below-list", "label": "Below the list", "detail": "Reads top to bottom."}],
+ "answer": {"choice": "footer-left", "note": "", "at": "2026-12-02T21:32:38.422Z"}}
 ```
+
+- `item` names a card or row id; the page puts the question inside it, above its thread. With no `item`, it goes to the top of the first section (`#decs-top`).
+- A note with no choice counts as answered (`answer.choice` is `""`).
+- Retire a stale question in one `db_write`: `set` a copy at `questions-retired/<id>` with `retired_at` and `why` (keep the answer), and `delete` `questions/<id>` with its `ifVersion`. The page drops it live.
+- Never rewrite a question the user has answered. Add a new one.
 
 **Comments.** `notes/<id>`: one document per turn. The page adds the user's turns under generated ids. Claude writes its own at `notes/claude-<item>-<n>`:
 
@@ -46,14 +54,14 @@ From the second person turn on, the badge adds "round N". Settled hides the Read
 - **Picture**: one inline SVG of the mechanism the items change. Keep it in a `.scroll` wrapper with a min-width so it scrolls sideways on a phone.
 - **Sections**: Now, Next, Later. Then existing-item changes (`e1`...), "from the sources, not in your notes" (`c1`...), and "anything else" (`g0`).
 - **Card fields**: Why, Today, Done when in the left column; Build, at most 5 steps, in the right; Watch out underneath. Tags: tracker, new or filed id, priority, starred.
-- **Decisions**: put each one in the card it affects. Context in one line, options as bold label plus a small detail line, one marked Recommended, and a note box. Saving with only a note is allowed: never force a pick.
+- **Decisions**: seeded in the db, drawn inside the card named by `item`. Context in one line, options as a bold label plus a small detail line, one marked Recommended, and a note box. A note alone counts: never force a pick.
 
 Look: the template uses the claude-artifacts guide's "survey map" card (Overpass; sea, land, ink, magenta, brown). Keep it unless the subject or the user has a look of its own. The page must read in light, dark and no theme, at 400 px and at 1280 px.
 
 ## Publishing
 
 1. On creation: `publish_files` with `files: [{as: "index.html", path: <abs path>}]`, a 2 to 4 word title, and an icon.
-2. Then `declare_capabilities` on the returned version with `{"db": {}, "user": {}}`.
+2. Then `declare_capabilities` on the returned version with `{"db": {}, "user": {}}`, and seed `questions` with `db_write`. The db only takes writes once the declaration is live.
 3. Republish with `publish_files`, `slug` and `base_version` (the latest version id), plus an optional `label`. The declaration carries over.
 4. The page starts private. The user shares it from claude.ai; this server cannot.
 
