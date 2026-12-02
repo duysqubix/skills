@@ -95,6 +95,24 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 - Check any answer it relays in the db yourself before you act on it.
 - Relay a decision by message, quoting the person and the time.
 
+## Handing off to a roadmap
+
+When every item is filed, check the filing, then hand tracking to a roadmap (`project-roadmap` skill).
+
+**Filing check:**
+- Every new item has its parent and the current sprint label.
+- No contradictory labels: a `live-support` bug can inherit `no-live` from its epic, so remove the inherited one.
+- Companions in another tracker are listed on the epic, each with a comment pointing back.
+- Old sprint labels inherited from the epic (an earlier `S[nn]`) can stay if the tracker's other children of that epic carry them too.
+
+**Roadmap mapping:**
+- Phase 1, "Refine the backlog": done, with its steps dated from the board's real timestamps.
+- Later phases group the filed items by delivery: release fixes, the main build, guardrails, another tracker's work, later spikes.
+- Each step's label names its item id in brackets.
+- Each open board question becomes a gate. Each settled decision becomes a decided gate with a one-line resolution and its date.
+- Link the roadmap from the board's intro line, and point the roadmap's refs at the board.
+- Publish it as the `project-roadmap` skill says: the `map` icon and a file named `roadmap.html`. That is how the roadmap-keeper mod (if installed) links it. If it isn't linked, the user runs `/roadmap link <url> [folder] [title]`.
+
 ## Upgrading a board built before these fields
 
 1. Backfill in one `db_write` of `update` ops, each with the `ifVersion` from `db_list`: `round` on every earlier Claude reply, `merged_into` on folded threads, `choices` on open questions.
