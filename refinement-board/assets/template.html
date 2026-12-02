@@ -113,6 +113,14 @@ textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;
 .composer textarea{min-height:88px}
 .crow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 .ns{font-size:14px;color:var(--muted)}
+button:disabled{opacity:.55;cursor:progress;filter:none}
+.nbadge.b-merged{color:var(--muted);border-style:dashed}
+.card.st-merged,.rows li.st-merged{opacity:.62}
+.tag.newtag{background:var(--brown);border-color:var(--brown);color:var(--land)}
+.newchip{font-size:12px;font-weight:800;background:var(--brown);color:var(--land);border-radius:6px;padding:0 6px}
+.qr{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.turn a{color:inherit;text-decoration:underline;font-weight:600}
+.sn{font-weight:800}
 @media(min-width:900px){.strip{position:sticky;top:0}}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.hint{display:block}}
@@ -120,7 +128,7 @@ textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;
 </style>
 </head>
 <body>
-<div class="strip" id="strip"><div class="in"><b>Comments</b><span class="sw" id="s-wait">Waiting on Claude: none</span><span class="sy" id="s-you">Your turn: none</span><span class="sf" id="s-final">Ready to file: none</span><span class="sd" id="s-done"></span><span class="sd" id="s-load">Comment on any item. Say "act on my comments" in chat and I reply under each one.</span></div></div>
+<div class="strip" id="strip"><div class="in"><b>Comments</b><span class="sn" id="s-new" hidden></span><span class="sw" id="s-wait">Waiting on Claude: none</span><span class="sy" id="s-you">Your turn: none</span><span class="sf" id="s-final">Ready to file: none</span><span class="sd" id="s-done"></span><span class="sd" id="s-load">Comment on any item. Say "act on my comments" in chat and I reply under each one.</span></div></div>
 
 <header class="band">
  <div class="wrap">
@@ -314,48 +322,85 @@ nextBtn.addEventListener("click",()=>{
 })();
 const threads=[...document.querySelectorAll(".thread[data-item]")];
 const notes={};
-let nb=null,me=null,owner=false;
-const sWait=document.getElementById("s-wait"),sYou=document.getElementById("s-you"),sFinal=document.getElementById("s-final"),sDone=document.getElementById("s-done"),sLoad=document.getElementById("s-load");
+let nb=null,me=null,owner=false,loaded=false,RI={max:0,newest:""};
+const sNew=document.getElementById("s-new"),sWait=document.getElementById("s-wait"),sYou=document.getElementById("s-you"),sFinal=document.getElementById("s-final"),sDone=document.getElementById("s-done"),sLoad=document.getElementById("s-load");
+const KEY="rb:"+location.pathname+":";
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(KEY+k);if(v===null)localStorage.removeItem(KEY+k);else localStorage.setItem(KEY+k,v);}catch(e){}return null;}
+const prevSeen=ls("seen");
+function saveSeen(){if(loaded)ls("seen",new Date().toISOString());}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveSeen();});
+addEventListener("pagehide",saveSeen);
 function host(el){return el.closest(".card, .rows > li");}
-function stOf(list){if(!list||!list.length)return "none";const t=list[list.length-1];return t.who==="claude"?(t.settled?"done":"you"):(t.final?"final":"wait");}
+function nameOf(id){const t=threads.find(x=>x.dataset.item===id);return t?t.dataset.name:id;}
+function stOf(list){if(!list||!list.length)return "none";const t=list[list.length-1];if(t.who==="claude")return t.merged?"merged":(t.settled?"done":"you");return t.final?"final":"wait";}
 function when(at){const d=new Date(at);return isNaN(d)?"":d.toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
+function inLatest(t){if(RI.max)return t.round===RI.max;return !!RI.newest&&Date.parse(RI.newest)-Date.parse(t.at)<=15*60000;}
+function isNew(t,list){
+ if(t.who!=="claude")return false;
+ const lastP=[...list].reverse().find(x=>x.who!=="claude");
+ if(lastP&&lastP.at>t.at)return false;
+ return prevSeen?t.at>prevSeen:inLatest(t);
+}
+function withLinks(el,text){
+ const re=/https:\/\/[^\s<>"'`]+/g;let i=0,m;
+ while((m=re.exec(text))){
+  const url=m[0].replace(/[.,;:!?)\]]+$/,"");
+  if(m.index>i)el.append(text.slice(i,m.index));
+  const a=document.createElement("a");a.href=url;a.textContent=url;a.target="_blank";a.rel="noopener";el.append(a);
+  i=m.index+url.length;re.lastIndex=i;
+ }
+ if(i<text.length)el.append(text.slice(i));
+}
+function busy(btn,on){if(on){btn.dataset.l=btn.textContent;btn.textContent="Saving…";btn.disabled=true;}else{if(btn.dataset.l)btn.textContent=btn.dataset.l;btn.disabled=false;}}
+async function post(el,body,btns,say){
+ if(!nb){say("Not saved: comments save only on claude.ai, signed in.");return false;}
+ el.dataset.saving="1";btns.forEach(x=>busy(x,true));say("");
+ try{await nb.collection("notes").add(Object.assign({item:el.dataset.item,who:"person",at:new Date().toISOString(),by:me||"",owner},body));return true;}
+ catch(e){btns.forEach(x=>busy(x,false));say(e&&e.code==="invalid_argument"?"Read-only for you.":"Not saved. Try again.");return false;}
+ finally{delete el.dataset.saving;}
+}
 function build(el){
  el.innerHTML='<div class="turns"></div><div class="composer" hidden><textarea></textarea><div class="crow"><button type="button" class="save">Post</button><button type="button" class="tbtn cancel">Cancel</button><span class="ns"></span></div></div><div class="tact"><button type="button" class="tbtn add">Comment</button><button type="button" class="tbtn fin">Ready to file</button><span class="ns2 ns"></span></div>';
- const ta=el.querySelector("textarea"),comp=el.querySelector(".composer"),add=el.querySelector(".add"),ns=el.querySelector(".ns");
+ const id=el.dataset.item,ta=el.querySelector("textarea"),comp=el.querySelector(".composer"),add=el.querySelector(".add"),ns=el.querySelector(".ns"),save=el.querySelector(".save");
  const tact=el.querySelector(".tact"),fin=el.querySelector(".fin"),ns2=el.querySelector(".ns2");
  ta.setAttribute("aria-label","Comment on "+el.dataset.name);
- add.addEventListener("click",()=>{comp.hidden=false;tact.hidden=true;ta.focus();});
- el.querySelector(".cancel").addEventListener("click",()=>{comp.hidden=true;tact.hidden=false;ns.textContent="";});
- fin.addEventListener("click",async()=>{
-  if(!nb){ns2.textContent="Not saved: comments save only on claude.ai, signed in.";return;}
-  ns2.textContent="Saving…";
-  try{await nb.collection("notes").add({item:el.dataset.item,who:"person",text:"Ready to file.",final:true,at:new Date().toISOString(),by:me||"",owner});ns2.textContent="";}
-  catch(e){ns2.textContent=e&&e.code==="invalid_argument"?"Read-only for you.":"Not saved. Try again.";}
- });
+ ta.placeholder="Comment on "+el.dataset.name+" (Ctrl+Enter posts, Esc closes)";
+ const open=()=>{comp.hidden=false;tact.hidden=true;ta.focus();};
+ const close=()=>{comp.hidden=true;tact.hidden=false;ns.textContent="";};
+ const draft=ls("draft:"+id);
+ if(draft){ta.value=draft;comp.hidden=false;tact.hidden=true;}
+ add.addEventListener("click",open);
+ el.querySelector(".cancel").addEventListener("click",close);
+ ta.addEventListener("input",()=>ls("draft:"+id,ta.value.trim()?ta.value:null));
+ fin.addEventListener("click",()=>post(el,{text:"Ready to file.",final:true},[fin],m=>{ns2.textContent=m;}));
  const go=async()=>{
   const text=ta.value.trim();
-  if(!text)return;
-  if(!nb){ns.textContent="Not saved: comments save only on claude.ai, signed in.";return;}
-  ns.textContent="Saving…";
-  try{await nb.collection("notes").add({item:el.dataset.item,who:"person",text,at:new Date().toISOString(),by:me||"",owner});ta.value="";comp.hidden=true;tact.hidden=false;ns.textContent="";}
-  catch(e){ns.textContent=e&&e.code==="invalid_argument"?"Read-only for you.":"Not saved. Try again.";}
+  if(!text||save.disabled)return;
+  if(await post(el,{text},[save],m=>{ns.textContent=m;})){ta.value="";ls("draft:"+id,null);close();busy(save,false);}
  };
- el.querySelector(".save").addEventListener("click",go);
- ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();go();}});
+ save.addEventListener("click",go);
+ ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();go();}else if(e.key==="Escape"){e.preventDefault();close();}});
 }
 function render(el){
  const id=el.dataset.item,list=notes[id]||[],st=stOf(list),h=host(el);
  if(!h)return;
- h.classList.remove("st-wait","st-you","st-done","st-final");
+ h.classList.remove("st-wait","st-you","st-done","st-final","st-merged");
  if(st!=="none")h.classList.add("st-"+st);
+ const tags=h.querySelector(".tags");
  let b=h.querySelector(".nbadge");
- if(!b){b=document.createElement("span");const tags=h.querySelector(".tags");if(tags)tags.prepend(b);else h.prepend(b);}
- const rounds=list.filter(t=>t.who!=="claude").length;
+ if(!b){b=document.createElement("span");if(tags)tags.prepend(b);else h.prepend(b);}
+ const rounds=list.filter(t=>t.who!=="claude").length,last=list[list.length-1];
  b.className="tag nbadge b-"+st;
  b.hidden=st==="none";
- b.textContent=(st==="wait"?"Waiting on Claude":st==="you"?"Your turn":st==="done"?"Settled":st==="final"?"Ready to file":"")+(rounds>1?" · round "+rounds:"");
+ b.textContent=(st==="wait"?"Waiting on Claude":st==="you"?"Your turn":st==="done"?"Settled":st==="final"?"Ready to file":st==="merged"?"Folded into "+nameOf(last.merged):"")+(rounds>1&&st!=="merged"?" · round "+rounds:"");
+ const fresh=list.some(t=>isNew(t,list));
+ let nt=h.querySelector(".newtag");
+ if(fresh&&!nt){nt=document.createElement("span");nt.className="tag newtag";nt.textContent="New reply";b.after(nt);}
+ if(!fresh&&nt)nt.remove();
  el.querySelector(".add").textContent=list.length?"Reply":"Comment";
- el.querySelector(".fin").hidden=st==="final"||st==="done";
+ const fin=el.querySelector(".fin");
+ fin.hidden=st==="final"||st==="done"||st==="merged";
+ if(!el.dataset.saving&&!fin.hidden&&fin.disabled)busy(fin,false);
  const box=el.querySelector(".turns");
  box.textContent="";
  list.forEach((t,i)=>{
@@ -364,21 +409,28 @@ function render(el){
   const w=document.createElement("div");
   w.className="who";
   const n=document.createElement("span");
-  n.textContent=t.who==="claude"?(t.settled?"Claude · settled":"Claude"):(me&&t.by===me?"You":(t.owner?"Owner":"Someone"));
+  n.textContent=t.who==="claude"?"Claude"+(t.merged?" · folded":t.settled?" · settled":""):(me&&t.by===me?"You":(t.owner?"Owner":"Someone"));
   const tm=document.createElement("span");
   tm.className="when";
-  tm.textContent=when(t.at);
+  tm.textContent=when(t.at)+(t.round?" · round "+t.round:"");
   w.append(n,tm);
+  if(isNew(t,list)){const c=document.createElement("span");c.className="newchip";c.textContent="New";w.append(c);}
   if(i===list.length-1&&t.who!=="claude"&&me&&t.by===me&&nb){
    const x=document.createElement("button");
    x.type="button";x.className="del";x.textContent="Delete";
-   x.addEventListener("click",async()=>{try{await nb.doc("notes/"+t.id).delete();}catch(e){}});
+   x.addEventListener("click",async()=>{x.disabled=true;try{await nb.doc("notes/"+t.id).delete();}catch(e){x.disabled=false;}});
    w.append(x);
   }
   const body=document.createElement("div");
-  body.textContent=t.text;
+  withLinks(body,t.text);
   d.append(w,body);
   box.append(d);
+  if(i===list.length-1&&t.who==="claude"&&!t.settled&&!t.merged&&t.choices.length){
+   const q=document.createElement("div");q.className="qr";
+   const bs=t.choices.map(c=>{const x=document.createElement("button");x.type="button";x.className="tbtn";x.textContent=c;return x;});
+   bs.forEach(x=>x.addEventListener("click",()=>post(el,{text:x.textContent},bs,m=>{el.querySelector(".ns2").textContent=m;})));
+   q.append(...bs);box.append(q);
+  }
  });
 }
 function links(span,label,arr){
@@ -387,12 +439,18 @@ function links(span,label,arr){
  arr.forEach((r,i)=>{if(i)span.append(", ");const a=document.createElement("a");a.href="#"+r.id;a.textContent=r.name;span.append(a);});
 }
 function strip(){
- const w=[],y=[],f=[];let d=0;
- for(const el of threads){const h=host(el);if(!h)continue;const st=stOf(notes[el.dataset.item]);const r={id:h.id,name:el.dataset.name};if(st==="wait")w.push(r);else if(st==="you")y.push(r);else if(st==="final")f.push(r);else if(st==="done")d++;}
+ const w=[],y=[],f=[],nw=[];let d=0,m=0;
+ for(const el of threads){
+  const h=host(el);if(!h)continue;
+  const list=notes[el.dataset.item]||[],st=stOf(list),r={id:h.id,name:el.dataset.name};
+  if(st==="wait")w.push(r);else if(st==="you")y.push(r);else if(st==="final")f.push(r);else if(st==="done")d++;else if(st==="merged")m++;
+  if(list.some(t=>isNew(t,list)))nw.push(r);
+ }
+ if(nw.length){links(sNew,prevSeen?"New from Claude since your last visit":"Claude's latest replies"+(RI.max?" (round "+RI.max+")":""),nw);sNew.hidden=false;}else{sNew.textContent="";sNew.hidden=true;}
  links(sWait,"Waiting on Claude",w);
  links(sYou,"Your turn",y);
  links(sFinal,"Ready to file",f);
- sDone.textContent=d?d+" settled":"";
+ sDone.textContent=[d?d+" settled":"",m?m+" folded":""].filter(Boolean).join(", ");
 }
 threads.forEach(el=>{build(el);render(el);});
 strip();
@@ -404,12 +462,17 @@ strip();
  if(!nb){sLoad.textContent="Comments save only on claude.ai, signed in.";return;}
  const timer=setTimeout(()=>{sLoad.textContent="Saved comments can't be reached yet.";},10000);
  nb.collection("notes").onSnapshot(snap=>{
-  if(!snap.metadata.fromCache)clearTimeout(timer);
+  if(!snap.metadata.fromCache){clearTimeout(timer);loaded=true;}
   for(const k of Object.keys(notes))delete notes[k];
+  RI={max:0,newest:""};
   for(const doc of snap.docs){
    const x=doc.data()||{};
    if(typeof x.item!=="string"||typeof x.text!=="string")continue;
-   (notes[x.item]=notes[x.item]||[]).push({id:doc.id,who:x.who==="claude"?"claude":"person",text:x.text,at:typeof x.at==="string"?x.at:"",by:typeof x.by==="string"?x.by:"",owner:!!x.owner,settled:!!x.settled,final:!!x.final});
+   const t={id:doc.id,who:x.who==="claude"?"claude":"person",text:x.text,at:typeof x.at==="string"?x.at:"",by:typeof x.by==="string"?x.by:"",owner:!!x.owner,settled:!!x.settled,final:!!x.final,
+    merged:typeof x.merged_into==="string"?x.merged_into:"",round:Number.isFinite(x.round)?x.round:0,
+    choices:Array.isArray(x.choices)?x.choices.filter(c=>typeof c==="string"&&c.trim()).slice(0,4):[]};
+   (notes[x.item]=notes[x.item]||[]).push(t);
+   if(t.who==="claude"){if(t.round>RI.max)RI.max=t.round;if(t.at>RI.newest)RI.newest=t.at;}
   }
   for(const k of Object.keys(notes))notes[k].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);
   threads.forEach(render);

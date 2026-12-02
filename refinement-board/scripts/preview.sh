@@ -4,9 +4,10 @@
 # Usage: preview.sh <page.html> <out-dir> [width]
 #   Writes <out-dir>/preview.html (the page plus a stand-in for claude.ai's db and user),
 #   <out-dir>/top.png (strip, header, picture) and <out-dir>/items.png (header hidden, so the
-#   first cards and their threads show). The stand-in gives the first four threads one of
-#   each status (waiting on Claude, your turn, ready to file, settled) and adds two sample
-#   questions: one answered inside the first card, one open at the top.
+#   first cards and their threads show). The stand-in gives the first five threads one of
+#   each status (waiting on Claude, your turn with quick replies and a New reply, ready to
+#   file, settled, folded) and adds two sample questions: one answered inside the first card,
+#   one open at the top.
 # Needs: python3 and a headless Chromium (Playwright's chrome-headless-shell, or chromium /
 #   google-chrome on PATH). Exit 2 = no browser found, 3 = bad arguments.
 set -euo pipefail
@@ -39,9 +40,10 @@ window.claude={use:async(name)=>{
  const now=Date.now(),ago=m=>new Date(now-m*60000).toISOString();
  const N=[];
  if(items[0])N.push({id:"p1",d:{item:items[0],who:"person",text:"Sample comment: can this ship without the cloud change?",at:ago(30),by:"me",owner:true}});
- if(items[1]){N.push({id:"p2",d:{item:items[1],who:"person",text:"Sample comment: split this in two.",at:ago(40),by:"me",owner:true}});N.push({id:"c2",d:{item:items[1],who:"claude",text:"Sample reply: split into two items. Which one goes first?",at:ago(35)}});}
+ if(items[1]){N.push({id:"p2",d:{item:items[1],who:"person",text:"Sample comment: split this in two.",at:ago(40),by:"me",owner:true}});N.push({id:"c2",d:{item:items[1],who:"claude",text:"Sample reply: split into two items (see https://example.com/board). Which one goes first?",round:2,choices:["Item A first","Item B first"],at:ago(8)}});}
  if(items[2])N.push({id:"p3",d:{item:items[2],who:"person",text:"Ready to file.",final:true,at:ago(20),by:"me",owner:true}});
- if(items[3])N.push({id:"c4",d:{item:items[3],who:"claude",text:"Sample reply: filed as ABC-123.",settled:true,at:ago(10)}});
+ if(items[3])N.push({id:"c4",d:{item:items[3],who:"claude",text:"Sample reply: filed as ABC-123.",settled:true,round:1,at:ago(90)}});
+ if(items[4])N.push({id:"c5",d:{item:items[4],who:"claude",text:"Sample reply: folded into the first item.",settled:true,merged_into:items[0],round:2,at:ago(7)}});
  const opts=[{id:"a",label:"Option A",detail:"Why it is the better pick.",recommended:true},{id:"b",label:"Option B",detail:"What it costs."}];
  const Q=[{id:"q1",d:{order:1,title:"Decision 1. Sample: which way should this item go?",context:"One line of context, with its source.",item:items[0]||"",options:opts,answer:{choice:"a",note:"Sample note",at:ago(5)}}},
           {id:"q2",d:{order:2,title:"Decision 2. Sample: an open question for the whole list",context:"Shown at the top because it names no item.",options:opts}}];

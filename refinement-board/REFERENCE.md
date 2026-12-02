@@ -27,9 +27,12 @@ The page declares `{"db": {}, "user": {}}`. The default rules apply: signed-in v
 {"item": "i4", "who": "claude", "text": "Added item 4b for roles. Should item 4 wait for it?", "at": "2026-12-02T21:59:01.000Z"}
 ```
 
-Optional flags:
+Optional fields:
 - `final: true` on a person turn: the user pressed Ready to file.
 - `settled: true` on a Claude turn: the item is filed, merged or dropped.
+- `round: N` on a Claude turn: which "act on my comments" round wrote it. Give every reply in a round the same number, and add one each round.
+- `merged_into: "<id>"` on a Claude turn (with `settled: true`): the item is folded into another. The page shows "Folded into Item N" and dims the card.
+- `choices: ["pull", "keep"]` on a Claude turn: up to 4 short answers, drawn as buttons under the reply. A press posts that text as the user's reply.
 
 The page stores ids, never names. It labels a person turn "You" when the `by` id is the viewer's own, and "Owner" or "Someone" otherwise.
 
@@ -44,8 +47,11 @@ The newest turn on an item decides its status:
 | person, `final` | Ready to file | ink | Ready to file |
 | claude | Your turn | brown | Your turn |
 | claude, `settled` | Settled | none | settled count |
+| claude, `merged_into` | Folded into Item N | dimmed card | folded count |
 
 From the second person turn on, the badge adds "round N". Settled hides the Ready to file button. That is why only filed, merged or dropped items get `settled`.
+
+**New.** A Claude reply the user hasn't answered gets a "New" mark, and its card gets a "New reply" tag, when it is newer than the user's last visit. The page keeps that visit time in the browser. With no visit on record, it marks the latest round's unanswered replies instead. The strip lists those items first, so the user can go straight to what changed.
 
 ## Page anatomy
 
@@ -54,6 +60,7 @@ From the second person turn on, the badge adds "round N". Settled hides the Read
 - **Picture**: one inline SVG of the mechanism the items change. Keep it in a `.scroll` wrapper with a min-width so it scrolls sideways on a phone.
 - **Sections**: Now, Next, Later. Then existing-item changes (`e1`...), "from the sources, not in your notes" (`c1`...), and "anything else" (`g0`).
 - **Card fields**: Why, Today, Done when in the left column; Build, at most 5 steps, in the right; Watch out underneath. Tags: tracker, new or filed id, priority, starred.
+- **Thread controls**: Comment or Reply, Post (Ctrl+Enter), Cancel (Esc), and Ready to file. Post and Ready to file disable themselves while saving, so a double press can't post twice. An unsent comment is kept in the browser as a draft until it is posted. https links in comments are clickable.
 - **Decisions**: seeded in the db, drawn inside the card named by `item`. Context in one line, options as a bold label plus a small detail line, one marked Recommended, and a note box. A note alone counts: never force a pick.
 
 Look: the template uses the claude-artifacts guide's "survey map" card (Overpass; sea, land, ink, magenta, brown). Keep it unless the subject or the user has a look of its own. The page must read in light, dark and no theme, at 400 px and at 1280 px.
@@ -75,6 +82,8 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 
 ## Filing
 
+- One create per command. Write each new id down at once, in the proposal file and in the reply. If a create errors, list the parent's children (`bd children <parent>`) before retrying, because some may have landed. Delete a duplicate only after checking it has no comments or dependents.
+- Ready to file on an item that is already filed (for example, filed as part of another approved change): update the existing item's text from the thread, post a settled note, and file nothing new.
 - Beads: follow `using-beads`. Parent every bead to an epic: reuse one, or create one named `[Category] - [Description]`. Add the current sprint label `S[nn]` plus `no-live`, or `live-support` for a fix to something already live. Comment on any existing bead you change; the comment is the audit trail. If the epic says so, put no person, customer or well names in bead text.
 - Jira: use the conventions of the `backlog-refinement` skill.
 - After filing, put the id on the card (the "filed: id" tag) and in the reply.
@@ -84,6 +93,7 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 - If another session owns overlapping work (a mock, a bead), agree on one design and one decision page per screen. Send it the questions for its page rather than duplicating them.
 - When you change a bead another session owns, tell it what changed and ask it to `bd show` before its next edit.
 - Check any answer it relays in the db yourself before you act on it.
+- Relay a decision by message, quoting the person and the time.
 
 ## Why not claude.ai comment pins
 
@@ -92,6 +102,8 @@ The `comments` capability is write-only for the page, and the claude.ai shell dr
 ## Pitfalls
 
 - Marking an unfiled item `settled` hides Ready to file. Leave it unsettled.
+- A hand-typed `at` can sort a reply after the user's newer answer, so the item wrongly reads "Your turn". Always stamp `at` with the real current time, and re-read the thread just before writing.
+- Pages built before the double-press guard can hold two `final` turns a few seconds apart. Treat them as one.
 - A headless screenshot with a `#anchor` in the URL came out blank. Use `scripts/preview.sh`; its items view hides the header instead.
 - One `onSnapshot` per collection, never inside render. Show a note after 10 s if nothing arrives.
 - Set db values with `textContent`, never `innerHTML`.
