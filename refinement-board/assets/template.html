@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backlog Refinement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- refinement-board template. Replace every SAMPLE block; keep the strip, the class names and the script.
+     Threads: <div class="thread" data-item="ID" data-name="Label"></div> inside a .card (id=ID) or a .rows li (id=ID).
+     Decisions: <fieldset class="dec" data-q="ID"> with radio inputs, one <textarea> and a <div class="st">. -->
+<style>
+/* VOICE work: a backlog review for its owner, scanned fast, decided in place
+   IDEA a survey map's route card: proposed items as stations, a comment thread at each
+   PICTURE the mechanism the items change, one inline SVG (replace the sample)
+   COLOUR sea ground, land cards, ink, magenta for waiting on Claude, brown for your turn
+   TYPE Overpass 800 for titles, Overpass for text
+   LAYOUT strip and title across the top, the picture under it, then cards with their threads; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#132a35);--ink:light-dark(#13242e,#e6eff1);--muted:light-dark(#46606c,#9fb6bf);--rule:light-dark(#c9d6d4,#2a4552);--brown:light-dark(#a8551b,#e8a066);--route:light-dark(#d6127e,#ff5fae);--on-route:light-dark(#ffffff,#1d0711);--tint:light-dark(#e6f3f6,#0f2330)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+h3{font-size:20px}
+p{margin:0 0 10px}
+a{color:var(--route);font-weight:600}
+.lede{font-size:18px;max-width:64ch;margin-top:12px}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{font-weight:600;background:var(--land);border:1px solid var(--rule);border-radius:999px;padding:8px 14px;white-space:nowrap}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--route);background:var(--route);color:var(--on-route);cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--brown);outline-offset:2px}
+.load{color:var(--muted);font-size:14px;margin-top:8px;min-height:1.4em}
+figure{margin:20px 0 0;background:var(--land);border:1px solid var(--rule);border-radius:14px;padding:12px}
+.scroll{overflow-x:auto}
+.flow{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+.flow text{font:13px Overpass,system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--land);stroke-width:4px}
+.flow .t{font-weight:800}
+.flow .on{fill:var(--on-route);stroke:none}
+.flow .g{fill:var(--brown);font-weight:600}
+.flow .box{fill:var(--land);stroke:currentColor;stroke-width:1.5}
+.flow .btn{fill:var(--route);stroke:none}
+.flow .ln{fill:none;stroke:currentColor;stroke-width:1.5}
+.flow .rt{fill:none;stroke:var(--route);stroke-width:3.5}
+figcaption{font-size:14px;color:var(--muted);padding:8px 4px 2px}
+.hint{display:none}
+section{border-top:1px solid var(--rule)}
+.sub{color:var(--muted);max-width:70ch}
+.card{background:var(--land);border:1px solid var(--rule);border-radius:14px;padding:18px 20px;margin-top:16px}
+.card.rider{margin-left:clamp(12px,4vw,48px)}
+.head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:600;border:1px solid var(--rule);border-radius:6px;padding:1px 8px;white-space:nowrap;color:var(--muted)}
+.tag.star{color:var(--route);border-color:var(--route)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 32px;margin-top:10px}
+dl{margin:0}
+dt{font-weight:800;font-size:14px;margin-top:8px}
+dd{margin:0}
+ol,ul{margin:4px 0 0;padding-left:22px}
+li{margin:2px 0}
+.watch dt{color:var(--brown)}
+code{font-size:14px;overflow-wrap:anywhere;background:var(--tint);padding:0 4px;border-radius:4px}
+fieldset.dec{margin:16px 0 0;border:2px solid var(--route);border-radius:12px;padding:12px 16px 14px;background:var(--tint)}
+fieldset.dec.done{border-color:var(--rule)}
+legend{font-weight:800;padding:0 6px;font-size:17px}
+.ctx{font-size:15px;color:var(--muted);max-width:80ch}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:8px;cursor:pointer}
+.opt:hover{background:var(--land)}
+.opt input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--route)}
+.opt b{font-weight:600}
+.opt small{display:block;color:var(--muted);font-size:14px}
+.rec{font-size:13px;font-weight:800;color:var(--route);margin-left:6px;white-space:nowrap}
+textarea{width:100%;font:16px/1.4 Overpass,system-ui,sans-serif;min-height:64px;margin-top:6px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--land);color:var(--ink)}
+.st{font-size:14px;color:var(--muted);margin-top:4px;min-height:1.4em}
+.rows{list-style:none;padding:0;margin:12px 0 0}
+.rows li{background:var(--land);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;margin:8px 0}
+.foot{font-size:14px;color:var(--muted)}
+.strip{position:relative;z-index:5;background:var(--land);border-bottom:1px solid var(--rule);padding:10px max(5vw,16px);font-size:15px}
+.strip .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.strip a{white-space:nowrap}
+.sw{color:var(--route);font-weight:800}
+.sy{color:var(--brown);font-weight:800}
+.sf{font-weight:800}
+.sd{color:var(--muted)}
+.nbadge.b-wait{background:var(--route);border-color:var(--route);color:var(--on-route)}
+.nbadge.b-you{border-color:var(--brown);color:var(--brown)}
+.nbadge.b-final{background:var(--ink);border-color:var(--ink);color:var(--land)}
+.nbadge.b-done{color:var(--muted)}
+.card.st-wait,.rows li.st-wait{outline:3px solid var(--route);outline-offset:-2px}
+.card.st-you,.rows li.st-you{outline:2px solid var(--brown);outline-offset:-2px}
+.card.st-final,.rows li.st-final{outline:3px solid var(--ink);outline-offset:-2px}
+.rows li .nbadge{float:right;margin-left:8px}
+.thread{margin-top:14px;padding-top:10px;border-top:1px dashed var(--rule)}
+.turn{max-width:min(680px,94%);padding:8px 12px;border-radius:12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn.p{margin-left:auto;background:var(--tint);border:1px solid var(--rule)}
+.turn.p.f{border:2px solid var(--ink);font-weight:600}
+.turn.c{background:var(--land);border:2px solid var(--route)}
+.who{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px;font-weight:800;white-space:normal}
+.turn.c .who{color:var(--route)}
+.when{font-weight:400;color:var(--muted)}
+.del{font:inherit;font-size:13px;min-height:0;padding:0;border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;margin-left:auto}
+.tbtn{background:transparent;color:var(--route)}
+.tact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.composer textarea{min-height:88px}
+.crow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.ns{font-size:14px;color:var(--muted)}
+@media(min-width:900px){.strip{position:sticky;top:0}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.hint{display:block}}
+@media(prefers-reduced-motion:no-preference){fieldset.dec{transition:border-color .3s}}
+</style>
+</head>
+<body>
+<div class="strip" id="strip"><div class="in"><b>Comments</b><span class="sw" id="s-wait">Waiting on Claude: none</span><span class="sy" id="s-you">Your turn: none</span><span class="sf" id="s-final">Ready to file: none</span><span class="sd" id="s-done"></span><span class="sd" id="s-load">Comment on any item. Say "act on my comments" in chat and I reply under each one.</span></div></div>
+
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Backlog refinement</h1>
+    <p class="lede">SAMPLE: 3 proposed items from your notes. Comment on any item, chat-style, and I reply under it when you say so in chat. Magenta means waiting on me, brown means your turn. Press "Ready to file" once an item is final.</p>
+   </div>
+   <div>
+    <div class="act"><span class="chip" id="prog">0 of 1 decisions answered</span><button type="button" id="next">Go to the next decision</button></div>
+    <div class="load" id="load">Loading saved answers…</div>
+   </div>
+  </div>
+  <figure>
+   <div class="scroll">
+   <!-- SAMPLE picture: replace with the mechanism the items change, or delete the figure. -->
+   <svg class="flow" viewBox="0 0 760 120" role="img" aria-label="Sample flow: notes become proposed items, each is refined in its thread, then filed.">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+    <rect class="box" x="16" y="36" width="150" height="48" rx="8"/><text x="91" y="65" text-anchor="middle">Notes and calls</text>
+    <path class="ln" d="M166 60H206" marker-end="url(#a)"/>
+    <rect class="box" x="210" y="36" width="150" height="48" rx="8"/><text x="285" y="65" text-anchor="middle">Proposed items</text>
+    <path class="rt" d="M360 60H400"/>
+    <rect class="btn" x="404" y="30" width="170" height="60" rx="10"/><text x="489" y="65" text-anchor="middle" class="t on">Comment threads</text>
+    <path class="ln" d="M574 60H614" marker-end="url(#a)"/>
+    <rect class="box" x="618" y="36" width="126" height="48" rx="8"/><text x="681" y="65" text-anchor="middle" class="t">Filed</text>
+   </svg>
+   </div>
+   <figcaption>SAMPLE caption: say what the picture shows in one sentence. <span class="hint">Scroll sideways to see the whole picture.</span></figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="now">
+ <div class="wrap">
+  <h2>Now</h2>
+  <p class="sub">SAMPLE: the items you flagged come first.</p>
+
+  <fieldset class="dec" data-q="sample-choice">
+   <legend>Decision 1. SAMPLE: which way should item 1 go?</legend>
+   <p class="ctx">One line of context: what was said, and where (source and time).</p>
+   <label class="opt"><input type="radio" name="sample-choice" value="a"><span><b>Option A</b><span class="rec">Recommended</span><small>Why it is the better pick, in a few words.</small></span></label>
+   <label class="opt"><input type="radio" name="sample-choice" value="b"><span><b>Option B</b><small>What it costs.</small></span></label>
+   <textarea aria-label="Note for decision 1" placeholder="Note (optional)"></textarea>
+   <div class="st" aria-live="polite"></div>
+  </fieldset>
+
+  <article class="card" id="i1">
+   <div class="head"><h3>1. SAMPLE: a flagged item's title, said as the change</h3><div class="tags"><span class="tag star">★ starred</span><span class="tag">Tracker name</span><span class="tag">new</span><span class="tag">P1</span></div></div>
+   <div class="grid">
+    <dl>
+     <dt>Why</dt><dd>What was asked, with its source and time.</dd>
+     <dt>Today</dt><dd>What already exists, checked in the code and the tracker.</dd>
+     <dt>Done when</dt><dd>The check that proves it works.</dd>
+    </dl>
+    <dl>
+     <dt>Build</dt>
+     <dd><ol><li>First step.</li><li>Second step.</li><li>At most five.</li></ol></dd>
+    </dl>
+   </div>
+   <dl class="watch"><dt>Watch out</dt><dd>The trap someone would miss.</dd></dl>
+   <div class="thread" data-item="i1" data-name="Item 1"></div>
+  </article>
+
+  <article class="card rider" id="i1a">
+   <div class="head"><h3>1a. SAMPLE: an item that goes with item 1</h3><div class="tags"><span class="tag">Tracker name</span><span class="tag">new</span><span class="tag">P2</span><span class="tag">goes with item 1</span></div></div>
+   <dl><dt>Build</dt><dd>One or two lines.</dd></dl>
+   <div class="thread" data-item="i1a" data-name="Item 1a"></div>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="later">
+ <div class="wrap">
+  <h2>Later</h2>
+  <article class="card" id="i2">
+   <div class="head"><h3>2. SAMPLE: a smaller item</h3><div class="tags"><span class="tag">Tracker name</span><span class="tag">new</span><span class="tag">P3</span></div></div>
+   <p>A short paragraph is enough for a small item: why, what exists, what to build.</p>
+   <div class="thread" data-item="i2" data-name="Item 2"></div>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="existing">
+ <div class="wrap">
+  <h2>Existing items that change</h2>
+  <ul class="rows">
+   <li id="e1"><b>SAMPLE existing item</b> (<code>id-123</code>): what changes and why.<div class="thread" data-item="e1" data-name="Change: SAMPLE"></div></li>
+  </ul>
+  <h2 style="margin-top:28px">From the sources, not in your notes</h2>
+  <ul class="rows">
+   <li id="c1">SAMPLE: something the call raised that the notes did not. Add it?<div class="thread" data-item="c1" data-name="Sources: SAMPLE"></div></li>
+  </ul>
+  <h2 style="margin-top:28px">Anything else</h2>
+  <ul class="rows">
+   <li id="g0">Comments on the whole list: the epic, priorities, labels, what to drop.<div class="thread" data-item="g0" data-name="Whole list"></div></li>
+  </ul>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap foot">
+  <p><b>Sources.</b> SAMPLE: the notes, recordings and trackers this list came from, with dates.</p>
+ </div>
+</footer>
+
+<script>
+{
+const sets=[...document.querySelectorAll("fieldset.dec[data-q]")];
+const ids=sets.map(f=>f.dataset.q);
+const prog=document.getElementById("prog");
+const nextBtn=document.getElementById("next");
+const load=document.getElementById("load");
+const state={};
+const chains={};
+let db=null;
+let canWrite=true;
+function paint(){
+ if(!sets.length){prog.hidden=true;nextBtn.hidden=true;return;}
+ let n=0;
+ for(const f of sets){const s=state[f.dataset.q];const done=!!(s&&(s.choice||s.note));f.classList.toggle("done",done);if(done)n++;}
+ prog.textContent=n+" of "+sets.length+" decisions answered";
+ nextBtn.hidden=n===sets.length;
+}
+function fill(id,s){
+ const f=sets.find(x=>x.dataset.q===id);
+ if(!f)return;
+ for(const r of f.querySelectorAll("input[type=radio]"))r.checked=r.value===s.choice;
+ const t=f.querySelector("textarea");
+ if(t&&document.activeElement!==t)t.value=s.note;
+}
+function say(f,msg){const o=f.querySelector(".st");if(o)o.textContent=msg;}
+function queue(id,fn){const p=(chains[id]||Promise.resolve()).catch(()=>{}).then(fn);chains[id]=p;return p;}
+async function save(f){
+ const id=f.dataset.q;
+ const r=f.querySelector("input:checked");
+ const t=f.querySelector("textarea");
+ const choice=r?r.value:"";
+ const note=t?t.value.trim():"";
+ const old=state[id];
+ if(old&&old.choice===choice&&old.note===note)return;
+ state[id]={choice,note};
+ paint();
+ if(!db){say(f,"Not saved: answers save only on claude.ai, signed in.");return;}
+ if(!canWrite){say(f,"Read-only for you: only the page's owner or an editor can answer.");return;}
+ const lb=r?r.closest("label").querySelector("b"):null;
+ const body={title:f.querySelector("legend").textContent.trim(),choice,choiceLabel:lb?lb.textContent:"",note,savedAt:new Date().toISOString()};
+ say(f,"Saving…");
+ try{await queue(id,()=>db.doc("questions/"+id).set(body));say(f,"Saved");}
+ catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;say(f,"Read-only for you: only the page's owner or an editor can answer.");}else{say(f,"Not saved. Try again.");}}
+}
+for(const f of sets){
+ for(const r of f.querySelectorAll("input[type=radio]"))r.addEventListener("change",()=>save(f));
+ const t=f.querySelector("textarea");
+ if(!t)continue;
+ let timer=0;
+ t.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>save(f),1200);});
+ t.addEventListener("change",()=>{clearTimeout(timer);save(f);});
+}
+nextBtn.addEventListener("click",()=>{
+ const f=sets.find(x=>!x.classList.contains("done"));
+ if(!f)return;
+ const smooth=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+ f.scrollIntoView({behavior:smooth?"smooth":"auto",block:"center"});
+ const first=f.querySelector("input");
+ if(first)first.focus({preventScroll:true});
+});
+paint();
+(async()=>{
+ if(!sets.length){load.textContent="";return;}
+ const timer=setTimeout(()=>{load.textContent="Saved answers can't be reached yet.";},10000);
+ try{db=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){db=null;}
+ if(!db){clearTimeout(timer);load.textContent="Answers save only on claude.ai, signed in.";return;}
+ db.collection("questions").onSnapshot(snap=>{
+  if(!snap.metadata.fromCache){clearTimeout(timer);load.textContent="";}
+  for(const d of snap.docs){
+   if(!ids.includes(d.id))continue;
+   const x=d.data()||{};
+   state[d.id]={choice:typeof x.choice==="string"?x.choice:"",note:typeof x.note==="string"?x.note:""};
+   fill(d.id,state[d.id]);
+  }
+  paint();
+ },()=>{clearTimeout(timer);load.textContent="Saved answers can't be reached.";});
+})();
+const threads=[...document.querySelectorAll(".thread[data-item]")];
+const notes={};
+let nb=null,me=null,owner=false;
+const sWait=document.getElementById("s-wait"),sYou=document.getElementById("s-you"),sFinal=document.getElementById("s-final"),sDone=document.getElementById("s-done"),sLoad=document.getElementById("s-load");
+function host(el){return el.closest(".card, .rows > li");}
+function stOf(list){if(!list||!list.length)return "none";const t=list[list.length-1];return t.who==="claude"?(t.settled?"done":"you"):(t.final?"final":"wait");}
+function when(at){const d=new Date(at);return isNaN(d)?"":d.toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
+function build(el){
+ el.innerHTML='<div class="turns"></div><div class="composer" hidden><textarea></textarea><div class="crow"><button type="button" class="save">Post</button><button type="button" class="tbtn cancel">Cancel</button><span class="ns"></span></div></div><div class="tact"><button type="button" class="tbtn add">Comment</button><button type="button" class="tbtn fin">Ready to file</button><span class="ns2 ns"></span></div>';
+ const ta=el.querySelector("textarea"),comp=el.querySelector(".composer"),add=el.querySelector(".add"),ns=el.querySelector(".ns");
+ const tact=el.querySelector(".tact"),fin=el.querySelector(".fin"),ns2=el.querySelector(".ns2");
+ ta.setAttribute("aria-label","Comment on "+el.dataset.name);
+ add.addEventListener("click",()=>{comp.hidden=false;tact.hidden=true;ta.focus();});
+ el.querySelector(".cancel").addEventListener("click",()=>{comp.hidden=true;tact.hidden=false;ns.textContent="";});
+ fin.addEventListener("click",async()=>{
+  if(!nb){ns2.textContent="Not saved: comments save only on claude.ai, signed in.";return;}
+  ns2.textContent="Saving…";
+  try{await nb.collection("notes").add({item:el.dataset.item,who:"person",text:"Ready to file.",final:true,at:new Date().toISOString(),by:me||"",owner});ns2.textContent="";}
+  catch(e){ns2.textContent=e&&e.code==="invalid_argument"?"Read-only for you.":"Not saved. Try again.";}
+ });
+ const go=async()=>{
+  const text=ta.value.trim();
+  if(!text)return;
+  if(!nb){ns.textContent="Not saved: comments save only on claude.ai, signed in.";return;}
+  ns.textContent="Saving…";
+  try{await nb.collection("notes").add({item:el.dataset.item,who:"person",text,at:new Date().toISOString(),by:me||"",owner});ta.value="";comp.hidden=true;tact.hidden=false;ns.textContent="";}
+  catch(e){ns.textContent=e&&e.code==="invalid_argument"?"Read-only for you.":"Not saved. Try again.";}
+ };
+ el.querySelector(".save").addEventListener("click",go);
+ ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();go();}});
+}
+function render(el){
+ const id=el.dataset.item,list=notes[id]||[],st=stOf(list),h=host(el);
+ if(!h)return;
+ h.classList.remove("st-wait","st-you","st-done","st-final");
+ if(st!=="none")h.classList.add("st-"+st);
+ let b=h.querySelector(".nbadge");
+ if(!b){b=document.createElement("span");const tags=h.querySelector(".tags");if(tags)tags.prepend(b);else h.prepend(b);}
+ const rounds=list.filter(t=>t.who!=="claude").length;
+ b.className="tag nbadge b-"+st;
+ b.hidden=st==="none";
+ b.textContent=(st==="wait"?"Waiting on Claude":st==="you"?"Your turn":st==="done"?"Settled":st==="final"?"Ready to file":"")+(rounds>1?" · round "+rounds:"");
+ el.querySelector(".add").textContent=list.length?"Reply":"Comment";
+ el.querySelector(".fin").hidden=st==="final"||st==="done";
+ const box=el.querySelector(".turns");
+ box.textContent="";
+ list.forEach((t,i)=>{
+  const d=document.createElement("div");
+  d.className="turn "+(t.who==="claude"?"c":"p")+(t.final?" f":"");
+  const w=document.createElement("div");
+  w.className="who";
+  const n=document.createElement("span");
+  n.textContent=t.who==="claude"?(t.settled?"Claude · settled":"Claude"):(me&&t.by===me?"You":(t.owner?"Owner":"Someone"));
+  const tm=document.createElement("span");
+  tm.className="when";
+  tm.textContent=when(t.at);
+  w.append(n,tm);
+  if(i===list.length-1&&t.who!=="claude"&&me&&t.by===me&&nb){
+   const x=document.createElement("button");
+   x.type="button";x.className="del";x.textContent="Delete";
+   x.addEventListener("click",async()=>{try{await nb.doc("notes/"+t.id).delete();}catch(e){}});
+   w.append(x);
+  }
+  const body=document.createElement("div");
+  body.textContent=t.text;
+  d.append(w,body);
+  box.append(d);
+ });
+}
+function links(span,label,arr){
+ span.textContent=label+": ";
+ if(!arr.length){span.append("none");return;}
+ arr.forEach((r,i)=>{if(i)span.append(", ");const a=document.createElement("a");a.href="#"+r.id;a.textContent=r.name;span.append(a);});
+}
+function strip(){
+ const w=[],y=[],f=[];let d=0;
+ for(const el of threads){const h=host(el);if(!h)continue;const st=stOf(notes[el.dataset.item]);const r={id:h.id,name:el.dataset.name};if(st==="wait")w.push(r);else if(st==="you")y.push(r);else if(st==="final")f.push(r);else if(st==="done")d++;}
+ links(sWait,"Waiting on Claude",w);
+ links(sYou,"Your turn",y);
+ links(sFinal,"Ready to file",f);
+ sDone.textContent=d?d+" settled":"";
+}
+threads.forEach(el=>{build(el);render(el);});
+strip();
+(async()=>{
+ let u=null;
+ try{u=window.claude&&window.claude.use?await window.claude.use("user"):null;}catch(e){u=null;}
+ if(u){try{me=await u.id();}catch(e){me=null;}try{owner=!!(await u.isOwner());}catch(e){owner=false;}}
+ try{nb=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){nb=null;}
+ if(!nb){sLoad.textContent="Comments save only on claude.ai, signed in.";return;}
+ const timer=setTimeout(()=>{sLoad.textContent="Saved comments can't be reached yet.";},10000);
+ nb.collection("notes").onSnapshot(snap=>{
+  if(!snap.metadata.fromCache)clearTimeout(timer);
+  for(const k of Object.keys(notes))delete notes[k];
+  for(const doc of snap.docs){
+   const x=doc.data()||{};
+   if(typeof x.item!=="string"||typeof x.text!=="string")continue;
+   (notes[x.item]=notes[x.item]||[]).push({id:doc.id,who:x.who==="claude"?"claude":"person",text:x.text,at:typeof x.at==="string"?x.at:"",by:typeof x.by==="string"?x.by:"",owner:!!x.owner,settled:!!x.settled,final:!!x.final});
+  }
+  for(const k of Object.keys(notes))notes[k].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);
+  threads.forEach(render);
+  strip();
+ },()=>{clearTimeout(timer);sLoad.textContent="Saved comments can't be reached.";});
+})();
+}
+</script>
+</body>
+</html>

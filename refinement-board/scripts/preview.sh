@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Render a refinement-board page locally with sample comments and answers, then screenshot it.
+#
+# Usage: preview.sh <page.html> <out-dir> [width]
+#   Writes <out-dir>/preview.html (the page plus a stand-in for claude.ai's db and user),
+#   <out-dir>/top.png (strip, header, picture) and <out-dir>/items.png (header hidden, so the
+#   first cards and their threads show). The stand-in gives the first four threads one of
+#   each status: waiting on Claude, your turn, ready to file, settled.
+# Needs: python3 and a headless Chromium (Playwright's chrome-headless-shell, or chromium /
+#   google-chrome on PATH). Exit 2 = no browser found, 3 = bad arguments.
+set -euo pipefail
+
+page=${1:-}; out=${2:-}; width=${3:-1280}
+if [ -z "$page" ] || [ -z "$out" ] || [ ! -f "$page" ]; then
+  echo "usage: preview.sh <page.html> <out-dir> [width]" >&2; exit 3
+fi
+
+browser=$(find "$HOME/.cache/ms-playwright" -type f -name chrome-headless-shell 2>/dev/null | sort -V | tail -1 || true)
+if [ -z "$browser" ]; then
+  for b in chromium chromium-browser google-chrome; do
+    if command -v "$b" >/dev/null 2>&1; then browser="$b --headless=new"; break; fi
+  done
+fi
+if [ -z "$browser" ]; then
+  echo "no headless Chromium found; install one with: npx playwright install chromium-headless-shell" >&2; exit 2
+fi
+
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+
+python3 - "$page" "$out" <<'PY'
+import sys
+page, out = sys.argv[1], sys.argv[2]
+src = open(page, encoding="utf-8").read()
+stub = r'''<script>
+window.claude={use:async(name)=>{
+ const items=[...document.querySelectorAll(".thread[data-item]")].map(e=>e.dataset.item);
+ const now=Date.now(),ago=m=>new Date(now-m*60000).toISOString();
+ const N=[];
+ if(items[0])N.push({id:"p1",d:{item:items[0],who:"person",text:"Sample comment: can this ship without the cloud change?",at:ago(30),by:"me",owner:true}});
+ if(items[1]){N.push({id:"p2",d:{item:items[1],who:"person",text:"Sample comment: split this in two.",at:ago(40),by:"me",owner:true}});N.push({id:"c2",d:{item:items[1],who:"claude",text:"Sample reply: split into two items. Which one goes first?",at:ago(35)}});}
+ if(items[2])N.push({id:"p3",d:{item:items[2],who:"person",text:"Ready to file.",final:true,at:ago(20),by:"me",owner:true}});
+ if(items[3])N.push({id:"c4",d:{item:items[3],who:"claude",text:"Sample reply: filed as ABC-123.",settled:true,at:ago(10)}});
+ const Q=[...document.querySelectorAll("fieldset.dec[data-q]")].slice(0,1).map(f=>({id:f.dataset.q,d:{choice:(f.querySelector("input[type=radio]")||{}).value||"",note:"Sample note"}}));
+ const meta={fromCache:false,hasPendingWrites:false};
+ const snap=a=>({metadata:meta,docs:a.map(x=>({id:x.id,exists:true,data:()=>x.d,metadata:meta}))});
+ if(name==="user")return{id:async()=>"me",isOwner:async()=>true};
+ if(name==="db")return{collection:c=>({onSnapshot:cb=>{setTimeout(()=>cb(snap(c==="notes"?N:c==="questions"?Q:[])),50);return()=>{};},add:async()=>({})}),doc:()=>({set:async()=>{},delete:async()=>{}})};
+ return null;}};
+</script>'''
+html = src.replace("</head>", stub + "\n</head>", 1)
+open(f"{out}/preview.html", "w", encoding="utf-8").write(html)
+open(f"{out}/preview-items.html", "w", encoding="utf-8").write(
+    html.replace("</head>", "<style>header{display:none}</style>\n</head>", 1))
+PY
+
+shot() { # $1 = html file, $2 = png
+  # shellcheck disable=SC2086  # $browser may carry a flag
+  timeout 60 $browser --no-sandbox --hide-scrollbars --virtual-time-budget=5000 \
+    --window-size="$width,1700" --screenshot="$2" "file://$1" >/dev/null 2>&1 || true
+  [ -s "$2" ] || { echo "screenshot failed: $2" >&2; return 1; }
+}
+shot "$out/preview.html" "$out/top.png"
+shot "$out/preview-items.html" "$out/items.png"
+echo "$out/top.png"
+echo "$out/items.png"

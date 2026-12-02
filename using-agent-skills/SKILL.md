@@ -95,6 +95,7 @@ Task arrives
     ├── New project/feature/change? ──→ spec-driven-development
     ├── Have a spec, need tasks? ──────→ planning-and-task-breakdown
     │   └── Tasks → tracker issues? ──→ to-issues
+    ├── Refine work items with the user, item by item, before filing? → refinement-board
     ├── Frontend design / UX (build, redesign, critique, polish)? → impeccable
     ├── Implementing code? ────────────→ incremental-implementation  (+ ponytail, always)
     │   ├── UI work? ─────────────────→ frontend-ui-engineering
@@ -147,6 +148,7 @@ The lifecycle above is the **core set**. These families cover other domains — 
 | `doubt-driven-development` | a second opinion from a **different model** | `/oh-my-claudecode:ask` — doubt-driven is fresh-context self-review; ask is cross-vendor |
 | `planning-and-task-breakdown` | ranking a product / feature backlog | `prioritize-features` / `prioritization-frameworks` — planning stays for decomposing an approved spec |
 | `planning-and-task-breakdown` | filing the decomposed work into the tracker | `to-issues` — plan into steps first, then file them |
+| `to-issues` | proposed items the user wants to discuss one by one before anything is filed | `refinement-board` — a page with a comment thread per item; `to-issues` files a plan that is already settled |
 | `test-driven-development` | designing manual / acceptance QA scenarios from stories | `test-scenarios` — TDD stays for failing-test-first code |
 | `observability-and-instrumentation` | product KPIs / North Star / dashboards | `metrics-dashboard` / `north-star-metric` — observability stays for system telemetry |
 | `shipping-and-launch` | documenting an AI-built app + auditing intent-vs-code | `shipping-artifacts` + `intended-vs-implemented` — shipping-and-launch stays for release / rollback |
@@ -227,6 +229,7 @@ Running alongside rather than after: `ponytail` (every coding step), `impeccable
 | Output | i-have-adhd | **Shapes every response.** Next action first, numbered steps, lists ≤5 |
 | Track | using-beads | **Runs on every task.** `bd` tracker + the bead-based SDLC |
 | Track | to-issues | Split an approved plan/spec/PRD into independently-grabbable tracker issues |
+| Track | refinement-board | Artifact page with a comment thread per proposed item; refine back and forth, file what the user marks ready |
 | Advise | /oh-my-claudecode:ask | Route a question to Codex, Gemini, or another CLI advisor; run two and synthesize to cross-check |
 
 ## Maintenance

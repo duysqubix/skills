@@ -29,6 +29,7 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 |---|---|---|
 | Tracker | `using-beads` | **Invoke first on every task** — `bd` reference + the bead-based SDLC. Inject into every sub-agent |
 | Tracker | `to-issues` | Break an approved plan / spec / PRD into tracer-bullet vertical-slice issues |
+| Tracker | `refinement-board` | Refine proposed work items with the user on an artifact page: a comment thread per item, whose turn it is at a glance, decisions inline; file only what the user marks Ready to file |
 | Tracker | `bd-to-jira` | Sync closed beads into Jira stories (epic link, sprint, Done transition, worklog); labels synced beads |
 | Tracker | `feedback-triage` | Reports from an app's feedback button arrive as GitHub issues: propose an outcome, act on the owner's decision, link a tracker item both ways, `Refs #n` in commits, close the issue when the release ships |
 | Tracker | `non-live-hours` | Monthly non-live hours report. Run `non-live-repo-audit` per repo first; the runbook then drives the `bd-to-excel` engine. Internal, local-only (gitignored, not shipped) |
@@ -38,5 +39,5 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 | Ops | `caliber-it-email` | Send a Caliber-branded email as the IT team from `no-reply@calibercompletions.com` (SES SMTP on UBNT01): wording checked for AI filler, a one-click action for the reader, test send first |
 | Ops | `update-opencode` | Update Opencode and the Oh-My-OpenAgent plugin |
 
-**Routing:** `find-skills` → `write-a-skill` is the escape hatch when the decision tree dead-ends — search before authoring. `to-issues` decomposes into the *tracker*; `planning-and-task-breakdown` decomposes into *work steps*; run planning first, then `to-issues` to file them.
+**Routing:** `find-skills` → `write-a-skill` is the escape hatch when the decision tree dead-ends — search before authoring. `to-issues` decomposes into the *tracker*; `planning-and-task-breakdown` decomposes into *work steps*; run planning first, then `to-issues` to file them. When the user wants to talk each item through before anything is filed (a backlog grooming, notes or a call turned into items), use `refinement-board`.
 
