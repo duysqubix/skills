@@ -45,7 +45,7 @@ When the user says so:
    - Folding one item into another: reply with `merged_into: "<id>"` and `settled: true`.
 3. Just before writing, re-read `notes`. If the user posted since your read, act on that first.
 4. Write every reply in one `db_write`: one `set` each at `notes/claude-<item>-<n>`, with `who: "claude"`, the round number in `round` (one number per round), and `at` from `date -u +%Y-%m-%dT%H:%M:%S.%3NZ`. Never type a time by hand.
-5. Update the page text (filed ids, changed scope) and the proposal file. Republish with `publish_files` and `base_version`.
+5. Update the page text (filed ids, changed scope) and the proposal file, patching with plain string replacement. Run `scripts/preview.sh`, fix any warning it prints, then republish with `publish_files` and `base_version`.
 6. Report in chat: what was filed, what changed, what waits on the user (at most 5 items), and one next action.
 
 **Never mark an unfiled item `settled`.** That hides its Ready to file button.

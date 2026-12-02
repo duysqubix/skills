@@ -95,6 +95,12 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 - Check any answer it relays in the db yourself before you act on it.
 - Relay a decision by message, quoting the person and the time.
 
+## Upgrading a board built before these fields
+
+1. Backfill in one `db_write` of `update` ops, each with the `ifVersion` from `db_list`: `round` on every earlier Claude reply, `merged_into` on folded threads, `choices` on open questions.
+2. Swap the page's comment code for the template's: the script from `const threads=[...document.querySelectorAll(".thread[data-item]")];` to the end of the notes `onSnapshot` block, the thread CSS lines, and `<span class="sn" id="s-new" hidden></span>` after `<b>Comments</b>` in the strip.
+3. If the page's decisions are static fieldsets, leave their code alone. The template's decision code reads seeded `questions` documents.
+
 ## Why not claude.ai comment pins
 
 The `comments` capability is write-only for the page, and the claude.ai shell draws the threads. The page cannot read them, so it cannot show whose turn an item is or list the items waiting. The db threads can.
@@ -104,6 +110,7 @@ The `comments` capability is write-only for the page, and the claude.ai shell dr
 - Marking an unfiled item `settled` hides Ready to file. Leave it unsettled.
 - A hand-typed `at` can sort a reply after the user's newer answer, so the item wrongly reads "Your turn". Always stamp `at` with the real current time, and re-read the thread just before writing.
 - Pages built before the double-press guard can hold two `final` turns a few seconds apart. Treat them as one.
+- Patch page text with plain `str.replace`, not `re.sub`. In a `re.sub` replacement string `\'` stays two characters, and 7 stray backslashes once reached a live page ("crew\'s"). `scripts/preview.sh` warns about any `\'` or `\"` outside `<script>` and `<style>`; fix every warning before publishing.
 - A headless screenshot with a `#anchor` in the URL came out blank. Use `scripts/preview.sh`; its items view hides the header instead.
 - One `onSnapshot` per collection, never inside render. Show a note after 10 s if nothing arrives.
 - Set db values with `textContent`, never `innerHTML`.

@@ -10,6 +10,8 @@
 #   one open at the top.
 # Needs: python3 and a headless Chromium (Playwright's chrome-headless-shell, or chromium /
 #   google-chrome on PATH). Exit 2 = no browser found, 3 = bad arguments.
+# Prints WARN lines for literal \' or \" in page text outside <script>/<style> (a scripted patch
+#   gone wrong); fix them before publishing.
 set -euo pipefail
 
 page=${1:-}; out=${2:-}; width=${3:-1280}
@@ -32,8 +34,15 @@ out=$(cd "$out" && pwd)
 
 python3 - "$page" "$out" <<'PY'
 import sys
+import re
 page, out = sys.argv[1], sys.argv[2]
 src = open(page, encoding="utf-8").read()
+# Scripted patches (re.sub replacement strings) can leave literal backslashes in page text.
+text = re.sub(r"<(script|style)\b.*?</\1>", "", src, flags=re.S | re.I)
+for m in re.finditer(r"\\['\"]", text):
+    line = text.count("\n", 0, m.start()) + 1
+    print(f"WARN: stray backslash before a quote outside <script>/<style>, near line {line}: "
+          f"{text[max(0, m.start() - 30):m.end() + 10]!r}", file=sys.stderr)
 stub = r'''<script>
 window.claude={use:async(name)=>{
  const items=[...document.querySelectorAll(".thread[data-item]")].map(e=>e.dataset.item);
