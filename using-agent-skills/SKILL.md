@@ -13,7 +13,7 @@ Skills live in `~/.agents/skills/` (invoked `/<name>` in Claude, `$<name>` in Co
 
 Invoked as `/using-agent-skills update` (Claude) or `$using-agent-skills update` (Codex), or when the user asks to update / upgrade the skill library: skip routing, update the whole library, then stop.
 
-1. Run the installer from [duysqubix/skills](https://github.com/duysqubix/skills). macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/duysqubix/skills/main/install.sh | sh`. Windows: `irm https://raw.githubusercontent.com/duysqubix/skills/main/install.ps1 | iex`. It clean-replaces every skill the repo ships in `~/.agents/skills` (this one included), leaves other skills alone, and links new skills into `~/.claude/skills` for Claude. Codex reads `~/.agents/skills` directly.
+1. Run the installer from [duysqubix/skills](https://github.com/duysqubix/skills). macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/duysqubix/skills/main/install.sh | sh`. Windows: `irm https://raw.githubusercontent.com/duysqubix/skills/main/install.ps1 | iex`. It clean-replaces every skill the repo ships in `~/.agents/skills` (this one included), leaves other skills alone, and links new skills into `~/.claude/skills` for Claude, except names listed in `~/.claude/skills/.skip`. Codex reads `~/.agents/skills` directly.
 2. If `~/.repos/skills` is a git clone (the editing copy), run `git -C ~/.repos/skills pull --ff-only`. If it is dirty or diverged, report that and leave it alone.
 3. Report the installer's `Installed/updated N skill(s)` line and the pull result, then tell the user to start a new session to load the new versions.
 
@@ -188,6 +188,7 @@ Subtle errors that look like productivity: wrong assumptions left unchecked · p
 3. **Multiple skills can apply**, and usually do — chain them.
 4. **When in doubt, start with a spec.** Non-trivial task with no spec → `spec-driven-development`.
 5. **Pick the most specific applicable skill first**, in the core set and in every family.
+6. **A routed skill missing from your skill list may be skipped, not gone.** Names in `~/.claude/skills/.skip` are kept out of Claude's list on that machine, but the skill stays installed. Read `~/.agents/skills/<name>/SKILL.md` and follow it.
 
 ## Lifecycle Sequence
 

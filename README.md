@@ -27,6 +27,10 @@ irm https://raw.githubusercontent.com/duysqubix/skills/main/install.ps1 | iex
 Override the target directory with `AGENTS_SKILLS_DIR` (macOS/Linux) or
 `$env:AGENTS_SKILLS_DIR` (Windows).
 
+To keep a skill out of Claude's skill list on one machine, add its name to
+`~/.claude/skills/.skip` (one per line). The macOS/Linux installer then never links
+it and removes its own earlier link; Codex still gets the skill.
+
 > Installs from the public **`duysqubix/skills`** mirror — the
 > `Caliber-Completions-Services/skills` repo is org-internal and not anonymously
 > fetchable. The two remotes mirror each other.
