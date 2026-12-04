@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skill Roster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday reference for one person who wants the right skill fast
+   IDEA a route map: the stations of a job with the skills to start with, then the full index
+   PICTURE the route Plan, Design, Build, Check, Ship with your most-used skills at each station
+   COLOUR deep sea ground in both themes, sky for structure, white ink, signal pink for start-here skills
+   TYPE Hanken Grotesk 300 very large for the title, Hanken Grotesk for the rest
+   LAYOUT title, route full width, a counts strip, then search and the index grouped by job; phone stacks the route */
+:root{color-scheme:dark;--bg:#0a2540;--band:#0d2c4b;--panel:#0f2f50;--line:#1d4469;--edge:#3b6487;--ink:#ffffff;--soft:#b9cde0;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.alt{background:var(--band);border-block:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(34px,5.2vw,58px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:17em}
+h2{font-weight:600;font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+p{margin:0}
+.lede{color:var(--soft);font-size:17px;max-width:68ch}
+.lede b{color:var(--ink);font-weight:600}
+code,.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+a{color:var(--sky)}
+.route{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin-top:38px;padding-top:30px}
+.route::before{content:"";position:absolute;left:10px;right:10px;top:38px;height:4px;background:var(--sky);border-radius:2px}
+.st{position:relative}
+.dot{width:20px;height:20px;border-radius:50%;background:var(--bg);border:4px solid var(--sky);position:relative;z-index:1}
+.st h3{font-size:20px;font-weight:600;margin:14px 0 8px}
+.pick{display:flex;flex-direction:column;gap:8px}
+.pk{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:6px;padding:9px 11px}
+.pk .cmd{color:var(--pink);font-weight:600}
+.pk span{display:block;font-size:14px;color:var(--soft);margin-top:2px;line-height:1.4}
+.any{margin-top:24px;display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:12px 18px;align-items:start;border-top:1px solid var(--line);padding-top:20px}
+.any h3{font-size:20px;font-weight:600;margin:6px 0 0}
+.bars{display:grid;gap:14px;margin-top:20px}
+.bar{display:grid;grid-template-columns:minmax(10em,17em) minmax(0,1fr) 3em;gap:14px;align-items:center}
+.bar b{font-weight:600}
+.bar small{display:block;color:var(--soft);font-size:14px;line-height:1.35}
+.track{height:22px;background:var(--bg);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.num{font-size:22px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.srcs{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;color:var(--soft);font-size:15px}
+.srcs b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 8px}
+#q{flex:1 1 260px;font:16px "Hanken Grotesk",system-ui,sans-serif;padding:11px 14px;min-height:44px;border-radius:8px;border:1px solid var(--edge);background:#071c31;color:var(--ink)}
+#q::placeholder{color:#8aa7c2}
+#src{font:16px "Hanken Grotesk",system-ui,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:#071c31;color:var(--ink)}
+.chip{font:600 15px "Hanken Grotesk",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--edge);background:transparent;color:var(--soft);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#06213a}
+.chip:hover{border-color:var(--sky)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+#count{color:var(--soft);font-size:15px;margin-bottom:6px}
+.ask{font:600 16px "Hanken Grotesk",system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--pink);color:#2a0612;cursor:pointer}
+.ask:disabled{opacity:.7;cursor:progress}
+.hint{color:var(--soft);font-size:15px;margin:0 0 14px;max-width:80ch}
+#picks{margin:10px 0 28px;padding:16px 20px 4px;background:var(--panel);border:1px solid var(--pink);border-radius:8px}
+#picks h2{color:var(--pink)}
+#picks .pq{color:var(--soft);margin-bottom:6px;overflow-wrap:anywhere}
+.why{font-size:16px;font-weight:600;margin-bottom:4px}
+.wait{color:var(--soft);padding:4px 0 14px}
+.t-job{color:#c6e9ff;border:1px solid #163c60}
+.grp{margin-top:34px}
+.grp>p{color:var(--soft);margin-bottom:10px}
+.row{display:grid;grid-template-columns:minmax(12em,17em) minmax(0,1fr);gap:6px 22px;padding:13px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.nm{all:unset;cursor:pointer;color:var(--sky);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.nm:hover{text-decoration:underline}
+.nm:focus-visible{outline:3px solid var(--pink);outline-offset:2px;border-radius:3px}
+.row.star .nm{color:var(--pink)}
+.tags{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.tag{font-size:13px;font-weight:600;border-radius:4px;padding:0 7px;white-space:nowrap}
+.t-menu{background:#163c60;color:var(--sky)}
+.t-skipped{background:transparent;color:var(--soft);border:1px solid var(--edge)}
+.t-typed{background:var(--pink);color:#2a0612}
+.t-src{color:var(--soft);font-weight:400;padding:0}
+.t-use{color:var(--ink);font-weight:600;padding:0}
+.when{font-size:16px}
+.scn{font-size:15px;color:var(--soft);margin-top:4px}
+.scn i{font-style:normal;color:var(--sky)}
+.try{display:flex;gap:8px;align-items:baseline;margin-top:8px}
+.try>span{font-size:13px;font-weight:600;color:var(--soft);flex:none}
+.pr{font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:#071c31;border:1px solid var(--line);border-radius:6px;padding:5px 10px;text-align:left;cursor:pointer;overflow-wrap:anywhere;min-height:32px}
+.pr b{color:var(--sky);font-weight:600}
+.pr:hover{border-color:var(--sky)}
+.empty{padding:30px 0;color:var(--soft);font-size:17px}
+.fab{position:fixed;right:20px;bottom:20px;z-index:20;font:600 16px "Hanken Grotesk",system-ui,sans-serif;min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--pink);color:#2a0612;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.chat{position:fixed;right:20px;bottom:20px;z-index:21;width:min(440px,calc(100vw - 40px));height:min(640px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--edge);border-radius:12px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
+.chat[hidden],.fab[hidden]{display:none}
+.chat-top{display:flex;gap:8px;align-items:flex-start;padding:14px 14px 10px 18px;border-bottom:1px solid var(--line)}
+.chat-top>div{flex:1}
+.chat-top h2{font-size:19px;margin:0}
+.chat-top p{font-size:13px;color:var(--soft);line-height:1.4}
+.cbtn{font:600 14px "Hanken Grotesk",system-ui,sans-serif;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--edge);background:transparent;color:var(--soft);cursor:pointer}
+.cbtn.x{font-size:22px;line-height:1;width:36px;padding:0}
+.chat-log{flex:1;overflow-y:auto;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:90%;padding:9px 12px;border-radius:10px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:#163c60}
+.msg.ai{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+.msg.err{color:var(--soft);font-style:italic}
+.starts{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.starts p{color:var(--soft);font-size:14px}
+.start{font:15px "Hanken Grotesk",system-ui,sans-serif;text-align:left;padding:8px 12px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.start:hover{border-color:var(--sky)}
+.chat-in{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.chat-in textarea{flex:1;resize:none;font:16px/1.4 "Hanken Grotesk",system-ui,sans-serif;padding:9px 12px;border-radius:8px;border:1px solid var(--edge);background:#071c31;color:var(--ink);min-height:44px}
+@media(max-width:600px){.chat{inset:0;width:auto;height:auto;border-radius:0}.fab{right:12px;bottom:12px}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#06213a;font-weight:600;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+.foot{color:var(--soft);font-size:14px}
+.foot p{max-width:92ch;margin-bottom:8px}
+@media(max-width:1000px){.route{grid-template-columns:repeat(3,minmax(0,1fr));padding-top:0}.route::before{display:none}.any{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.route{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.route{grid-template-columns:minmax(0,1fr);gap:0;border-left:4px solid var(--sky);margin-left:8px;padding-left:22px}.st{padding-bottom:20px}.dot{position:absolute;left:-34px;top:2px}.st h3{margin-top:0}.bar{grid-template-columns:minmax(0,1fr) 3em}.track{grid-column:1/-1;grid-row:2}.row{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Every skill you have, and when to reach for it</h1>
+  <p class="lede" id="lede">Loading your skills…</p>
+  <div class="route" id="route" aria-label="Where to start, by stage"></div>
+  <div class="any" id="any"></div>
+ </div>
+</header>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>How each skill starts</h2>
+  <p class="lede">Claude picks from its menu when your words match a description.</p>
+  <div class="bars" id="bars"></div>
+  <div class="srcs" id="srcs"></div>
+ </div>
+</section>
+
+<main class="band">
+ <div class="wrap">
+  <h2>All skills, grouped by job</h2>
+  <p class="lede">Click a name to copy how to start it, or click a "Try" line to copy a whole example prompt. Pink names are the start-here set above; "used" counts come from the last <span id="days">120</span> days of sessions on this machine.</p>
+  <div class="tools">
+   <input id="q" type="search" placeholder="What are you trying to do?" aria-label="Describe what you are trying to do" autocomplete="off" enterkeyhint="search">
+   <button class="ask" id="ask" hidden>Ask Claude</button>
+   <button class="chip" id="f-all" data-f="all" aria-pressed="true">All</button>
+   <button class="chip" id="f-menu" data-f="menu" aria-pressed="false">In the menu</button>
+   <button class="chip" id="f-skipped" data-f="skipped" aria-pressed="false">Ask by name</button>
+   <button class="chip" id="f-typed" data-f="typed" aria-pressed="false">You type it</button>
+   <select id="src" aria-label="Source"><option value="">All sources</option></select>
+  </div>
+  <p class="hint" id="hint">Say it in your own words, like "turn meeting notes into tickets" or "find out why the build fails". The list ranks the best fits first as you type.</p>
+  <div id="picks" hidden aria-live="polite"></div>
+  <p id="count" aria-live="polite">Loading skills…</p>
+  <div id="list"></div>
+  <div class="foot" style="margin-top:36px">
+   <p><b>Where this comes from, <span id="built"></span>.</b> Every folder with a SKILL.md in <code>~/.claude/skills</code> and the claude.ai skills synced there, the library skills listed in <code>~/.claude/skills/.skip</code>, every enabled plugin, and the skills built into Claude Code. The when, why and example lines were written from each skill's own description.</p>
+   <p><b>How search ranks.</b> Your words are matched against each skill's name, its when line, its own description and its example, after common words like "I want to" are dropped. Rare words count more than common ones, and a skill that matches more of your words ranks higher. <b>Ask Claude</b> sends your sentence and every skill's when line to Claude, which picks up to six and says why.</p>
+   <p><b>Bring a skipped skill back into the menu:</b> delete its line in <code>~/.claude/skills/.skip</code>, then link its folder from your skills library into <code>~/.claude/skills</code>.</p>
+  </div>
+ </div>
+</main>
+<button class="fab" id="chat-open" hidden aria-haspopup="dialog" aria-controls="chat">Ask about skills</button>
+<section class="chat" id="chat" role="dialog" aria-labelledby="chat-h" hidden>
+ <div class="chat-top">
+  <div><h2 id="chat-h">Ask about your skills</h2><p>A side chat with Claude. Nothing is saved: reloading the page clears it.</p></div>
+  <button class="cbtn" id="chat-clear" type="button">Clear</button>
+  <button class="cbtn x" id="chat-close" type="button" aria-label="Close the chat">&times;</button>
+ </div>
+ <div class="chat-log" id="chat-log" aria-live="polite"></div>
+ <form class="chat-in" id="chat-form">
+  <textarea id="chat-q" rows="2" placeholder="Which skill should I use to..." aria-label="Your question"></textarea>
+  <button class="ask" id="chat-send" type="submit">Send</button>
+ </form>
+</section>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const JOBS = [
+ ['plan','Plan and decide','Before code: questions, specs and plans.'],
+ ['design','Design','How pages and screens look and feel.'],
+ ['build','Build','Writing the code.'],
+ ['check','Check','Tests, reviews and proof that it works.'],
+ ['ship','Ship','Pull requests, CI and releases.'],
+ ['debug','Debug and understand','Finding causes and learning how code works.'],
+ ['data','Data, documents and files','Spreadsheets, PDFs, decks, documents, charts and SQL.'],
+ ['write','Write','Prose, emails and editing.'],
+ ['product','Product and strategy','Frameworks for product decisions. Most are out of the menu: ask for one by name.'],
+ ['security','Security','Hardening and authorized testing of your own systems.'],
+ ['memory','Memory and catch-up','Recall, handoffs and summaries across sessions and machines.'],
+ ['agents','Agents and other AIs','Teams of agents, second opinions and workflows.'],
+ ['tools','Tools and services','Browsers, integrations and outside services.'],
+ ['setup','Setup and modes','Installing, settings, output modes and the stop button.']
+];
+const SRC = {'library':'Your library','oh-my-claudecode':'OMC','built-in':'Built in'};
+const ST = {menu:['In the menu','t-menu'], skipped:['Ask by name','t-skipped'], typed:['You type it','t-typed']};
+const ORDER = {menu:0, typed:1, skipped:2};
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = id => id.includes(':') ? id.slice(id.indexOf(':') + 1) : id;
+const list = document.getElementById('list'), count = document.getElementById('count'), q = document.getElementById('q'), sel = document.getElementById('src');
+let S = [], filter = 'all', DAYS = 120;
+
+// Start-here route: the build marks the two most-used skills in each of the first five jobs, and three more for "Any time".
+const route = () => {
+ const card = s => `<div class="pk"><span class="cmd">${esc(short(s[0]))}</span><span>${esc(s[11] || '')}</span></div>`;
+ const stars = S.filter(s => s[8]).sort((a, b) => b[7] - a[7] || short(a[0]).localeCompare(short(b[0]))), five = JOBS.slice(0, 5);
+ document.getElementById('route').innerHTML = five.map(j => `<div class="st"><div class="dot"></div><h3>${esc(j[0][0].toUpperCase() + j[0].slice(1))}</h3><div class="pick">${stars.filter(s => s[4] === j[0]).map(card).join('')}</div></div>`).join('');
+ document.getElementById('any').innerHTML = '<h3>Any time</h3>' + stars.filter(s => !five.some(j => j[0] === s[4])).map(card).join('');
+};
+const copyText = s => s[3] === 'skipped' ? 'Use the ' + s[0] + ' skill' : s[1];
+const tryLine = s => {
+ const c = copyText(s), p = String(s[10]), head = p.startsWith(c) ? c : '';
+ return `<p class="try"><span>Try</span><button class="pr" data-c="${esc(p)}" title="Copy this prompt"><b>${esc(head)}</b>${esc(p.slice(head.length))}</button></p>`;
+};
+const row = (s, o = {}) => {
+ const st = ST[s[3]] || ['', ''], job = o.job ? JOBS.find(j => j[0] === s[4]) : null;
+ return `<div class="row${s[8] ? ' star' : ''}"><div><button class="nm" data-c="${esc(copyText(s))}" title="Copy: ${esc(copyText(s))}">${esc(short(s[0]))}</button>`
+  + `<div class="tags"><span class="tag ${st[1]}">${esc(st[0])}</span><span class="tag t-src">${esc(SRC[s[2]] || s[2])}</span>${job ? `<span class="tag t-job">${esc(job[1])}</span>` : ''}${s[7] ? `<span class="tag t-use">used ${+s[7]}</span>` : ''}</div></div>`
+  + `<div>${o.why ? `<p class="why">${esc(o.why)}</p>` : ''}<p class="when">${esc(s[5])}</p><p class="scn"><i>For example:</i> ${esc(s[6])}</p>${s[10] ? tryLine(s) : ''}</div></div>`;
+};
+// Plain-English ranking: drop filler words, fold plurals and -ing/-ed, weigh rare words more,
+// reward skills that match more of the sentence. ponytail: hand-made stop list and synonyms, no real NLP; Ask Claude covers the rest.
+const STOP = new Set(`a about after again all also am an and any anything are as at be been before being but by can could did do does doing done for from get gets getting go going got had has have help how i i'd i'll i'm i've if in into is it it's its just know let let's like look make me don't doesn't didn't can't isn't won't more my need needs new now of on one or our out please really should so some something start sure than that the their them then there these thing things this those to try trying up use using very wanna want wants was way we what when where which while who why will with would you your`.split(/\s+/));
+const SYN = {ticket:'issue', issue:'ticket', bug:'debug error fix', broken:'debug error fix', error:'debug', crash:'debug error', fail:'debug error ci',
+ deck:'slide pptx presentation', slide:'deck pptx', powerpoint:'pptx deck slide', presentation:'deck slide pptx', spreadsheet:'xlsx excel', excel:'xlsx spreadsheet', sheet:'xlsx spreadsheet', word:'docx document',
+ pr:'pull request review', check:'review verify test', merge:'review', meet:'transcript note', note:'transcript', email:'mail', remember:'memory recall', forgot:'memory recall', slow:'performance', faster:'performance', speed:'performance',
+ ui:'frontend design', screen:'design ui', summary:'summarize recap', summarize:'summary recap', diagram:'chart flowchart', graph:'chart', chart:'dataviz', plan:'planning spec', idea:'brainstorm refine', brainstorm:'idea'};
+const stem = w => {
+ if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+ let x = w.length > 5 && w.endsWith('ing') ? w.slice(0, -3) : w.length > 5 && w.endsWith('ed') ? w.slice(0, -2) : w;
+ if (x !== w && /([b-df-hj-np-tv-z])\1$/.test(x)) x = x.slice(0, -1);
+ if (x === w && w.length > 2 && w.endsWith('s') && !w.endsWith('ss')) x = w.slice(0, -1);
+ return x.length > 4 && x.endsWith('e') ? x.slice(0, -1) : x;
+};
+const SYNS = Object.fromEntries(Object.entries(SYN).map(([k, v]) => [stem(k), v]));
+const words = t => t.toLowerCase().replace(/[’']/g, "'").split(/[^a-z0-9']+/).map(w => w.replace(/^'+|'+$/g, '')).filter(w => w.length > 1 && !STOP.has(w)).map(stem);
+let IX = [];
+const index = () => {
+ IX = S.map(s => {
+  const m = new Map();
+  [[s[0], 2], [s[5], 2], [s[9] || '', 1.5], [s[6], 1], [s[10] || '', 1], [(JOBS.find(j => j[0] === s[4]) || [])[1] || '', 1]]
+   .forEach(([text, w]) => words(text).forEach(k => m.set(k, Math.max(m.get(k) || 0, w))));
+  return m;
+ });
+};
+const rank = (t, keep) => {
+ const own = [...new Set(words(t))];
+ const groups = own.map(w => [[w, 1], ...(SYNS[w] || '').split(' ').filter(Boolean).map(stem).filter(x => !own.includes(x)).map(x => [x, .6])]);
+ if (!groups.length) return null;
+ const fit = (m, k) => { let b = 0; for (const [tok, w] of m) if (w > b && (tok === k || (k.length >= 4 && tok.startsWith(k)))) b = w; return b; };
+ const idf = new Map();
+ groups.flat().forEach(([k]) => { if (!idf.has(k)) { const df = IX.filter(m => fit(m, k)).length; idf.set(k, df ? Math.log(1 + S.length / df) : 0); } });
+ const out = [];
+ S.forEach((s, i) => {
+  if (!keep(s)) return;
+  let sum = 0, got = 0;
+  groups.forEach(g => { const b = Math.max(...g.map(([k, gw]) => gw * fit(IX[i], k) * idf.get(k))); if (b > 0) { sum += b; got++; } });
+  if (got) out.push([s, sum * (got / groups.length) ** 2]);
+ });
+ const top = Math.max(0, ...out.map(o => o[1]));
+ return out.filter(o => o[1] >= top * .3).sort((a, b) => b[1] - a[1] || b[0][8] - a[0][8] || b[0][7] - a[0][7]).map(o => o[0]);
+};
+const render = () => {
+ const src = sel.value;
+ const keep = s => (filter === 'all' || s[3] === filter) && (!src || s[2] === src);
+ const ranked = rank(q.value, keep);
+ if (ranked) {
+  list.innerHTML = ranked.length ? `<section class="grp"><h2>Best fits first <span style="color:var(--soft);font-weight:400">${ranked.length}</span></h2><p>Ranked by how well each skill matches your words.</p>${ranked.map(s => row(s, {job: true})).join('')}</section>`
+   : '<p class="empty">No skill matches those words. Say it another way, or pick All.</p>';
+  count.textContent = `${ranked.length} of ${S.length} skills fit your words`;
+  return;
+ }
+ const hit = keep;
+ let total = 0;
+ const html = JOBS.map(j => {
+  const rows = S.filter(s => s[4] === j[0] && hit(s))
+   .sort((a, b) => b[8] - a[8] || b[7] - a[7] || ORDER[a[3]] - ORDER[b[3]] || short(a[0]).localeCompare(short(b[0])));
+  total += rows.length;
+  return rows.length ? `<section class="grp"><h2>${esc(j[1])} <span style="color:var(--soft);font-weight:400">${rows.length}</span></h2><p>${esc(j[2])}</p>${rows.map(row).join('')}</section>` : '';
+ }).join('');
+ list.innerHTML = html || '<p class="empty">No skill matches that. Try a shorter word, or pick All.</p>';
+ count.textContent = total === S.length ? `Showing all ${total} skills` : `Showing ${total} of ${S.length} skills`;
+};
+const bars = () => {
+ const n = {menu:0, skipped:0, typed:0}; S.forEach(s => n[s[3]] = (n[s[3]] || 0) + 1);
+ const max = Math.max(n.menu, n.skipped, n.typed, 1);
+ const B = [['menu','Claude picks it','In Claude\'s menu with its description.','var(--sky)'],['skipped','Ask for it by name','Out of the menu; Claude opens it from your library.','#c6e9ff'],['typed','Only you can start it','Type its command.','var(--pink)']];
+ document.getElementById('bars').innerHTML = B.map(b => `<div class="bar"><div><b>${b[1]}</b><small>${b[2]}</small></div><div class="track"><div class="fill" style="width:${(n[b[0]] / max * 100).toFixed(1)}%;background:${b[3]}"></div></div><div class="num">${n[b[0]]}</div></div>`).join('');
+ const bySrc = {}; S.forEach(s => bySrc[s[2]] = (bySrc[s[2]] || 0) + 1);
+ const keys = Object.keys(bySrc).sort((a, b) => (b === 'library') - (a === 'library') || bySrc[b] - bySrc[a]);
+ document.getElementById('srcs').innerHTML = keys.map(k => `<span>${esc(SRC[k] || k)} <b>${bySrc[k]}</b></span>`).join('');
+ sel.innerHTML = '<option value="">All sources</option>' + keys.map(k => `<option value="${esc(k)}">${esc(SRC[k] || k)} (${bySrc[k]})</option>`).join('');
+ document.getElementById('lede').textContent = `${S.length} skills. ${n.menu} sit in Claude's menu, so it can pick them on its own. ${n.skipped} more stay out of the menu: ask for one by name and Claude opens it from your library. ${n.typed} start only when you type them.`;
+};
+
+const toast = document.getElementById('toast');
+let tt;
+const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 1800); };
+const copy = e => {
+ const b = e.target.closest('[data-c]'); if (!b) return;
+ const c = b.dataset.c;
+ Promise.resolve().then(() => navigator.clipboard.writeText(c)).then(() => say('Copied: ' + c), () => say('Copy blocked here. Type: ' + c));
+};
+list.addEventListener('click', copy);
+
+// Ask Claude: send the sentence and every skill's when line; show up to six picks with a reason each.
+const askBtn = document.getElementById('ask'), picks = document.getElementById('picks'), hint = document.getElementById('hint');
+picks.addEventListener('click', copy);
+let sample = null, ctl = null;
+const askClaude = async () => {
+ const t = q.value.trim();
+ if (!sample || !t || !S.length) return;
+ if (ctl) ctl.abort();
+ const my = ctl = new AbortController();
+ askBtn.disabled = true; askBtn.textContent = 'Asking…';
+ picks.hidden = false;
+ picks.innerHTML = `<p class="wait">Claude is reading all ${S.length} skills for "${esc(t)}"…</p>`;
+ const prompt = `You match a person's task to the Claude Code skills installed on their machine.
+Their task, in their own words: """${t}"""
+
+Installed skills, one per line, as "id | when to use it":
+${S.map(s => s[0] + ' | ' + s[5]).join('\n')}
+
+Pick the skills that fit this task best, best first: at most 6, fewer when fewer truly fit, none when nothing fits. Prefer a skill that does the whole task over one that does a small piece of it. Copy each id exactly as written in the list.
+Answer with JSON only, shaped like {"picks":[{"id":"...","why":"one short plain sentence on how it helps with this task"}]}`;
+ try {
+  const v = await sample.json(prompt, {signal: my.signal});
+  if (my !== ctl) return;
+  const by = new Map(S.map(s => [s[0], s]));
+  const got = (v && Array.isArray(v.picks) ? v.picks : []).filter(p => p && by.has(p.id)).slice(0, 6);
+  picks.innerHTML = `<h2>Claude's picks</h2><p class="pq">For "${esc(t)}". Best first; click a name to copy how to start it.</p>`
+   + (got.length ? got.map(p => row(by.get(p.id), {job: true, why: String(p.why || '')})).join('') : '<p class="empty">Claude found no skill that fits. Say it another way.</p>');
+ } catch (e) {
+  if (my !== ctl || (e && e.name === 'AbortError')) return;
+  if (e && e.code === 'not_granted') { sample = null; askBtn.hidden = true; picks.hidden = true; return; }
+  picks.innerHTML = `<p class="empty">${e && e.code === 'rate_limited' ? 'Claude is busy right now. Wait a minute, then ask again.' : "Couldn't get Claude's picks this time. The ranked list below still works."}</p>`;
+ } finally {
+  if (my === ctl) { askBtn.disabled = false; askBtn.textContent = 'Ask Claude'; }
+ }
+};
+askBtn.addEventListener('click', askClaude);
+q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); askClaude(); } });
+q.addEventListener('input', () => { if (ctl) ctl.abort(); picks.hidden = true; });
+// Side chat about skills: kept in memory only, gone on reload. Claude has no memory between calls, so each call resends
+// the skill list and the conversation. ponytail: whole list every time (about 18k tokens) and last 6 exchanges; trim if it gets slow.
+const fab = document.getElementById('chat-open'), chat = document.getElementById('chat'), clog = document.getElementById('chat-log'),
+ cq = document.getElementById('chat-q'), csend = document.getElementById('chat-send');
+let convo = [], cctl = null;
+const STARTS = ['Which skill turns meeting notes into tickets?', 'Which skills can only I start, and how?', "Which skills have I never used that I should try?"];
+const drawChat = () => {
+ clog.innerHTML = convo.length ? convo.map(m => `<div class="msg ${m.role === 'user' ? 'me' : 'ai'}${m.err ? ' err' : ''}">${esc(m.content || '...')}</div>`).join('')
+  : `<div class="starts"><p>Ask anything about your skills: which one fits a job, how to start it, how two compare.</p>${STARTS.map(t => `<button class="start" type="button">${esc(t)}</button>`).join('')}</div>`;
+ clog.scrollTop = clog.scrollHeight;
+};
+const chatContext = () => `You are a quick side chat on the owner's skill roster page. Answer questions about the Claude Code skills installed on their machine: which skill fits a job, how to start one, what one does, how two compare, and how skills are set up.
+Keep answers short and plain: one to four sentences, or a short list. Name skills exactly as listed and give the line that starts each one. If no installed skill fits, say so. You cannot run skills or change anything from this page; when the owner wants something done, give them the line to type into Claude Code. Skills marked "Use the <name> skill" are out of Claude's menu and start that way. For a question that is not about skills, answer in one line and steer back.
+Installed skills (${S.length}), one per line as "name | how to start | when to use it | source, times used in the last ${DAYS} days":
+${S.map(s => `${s[0]} | ${copyText(s)} | ${s[5]} | ${SRC[s[2]] || s[2]}, used ${+s[7] || 0}`).join('\n')}`;
+const sendChat = async text => {
+ text = text.trim();
+ if (!text || !sample || cctl || !S.length) return;
+ const turns = [];
+ for (let i = 0; i + 1 < convo.length; i++) if (convo[i].role === 'user' && convo[i + 1].role === 'assistant' && !convo[i + 1].err && convo[i + 1].content) turns.push(convo[i], convo[i + 1]);
+ const q = {role: 'user', content: text}, reply = {role: 'assistant', content: ''};
+ convo.push(q, reply);
+ cq.value = ''; csend.disabled = true; drawChat();
+ const my = cctl = new AbortController();
+ const msgs = [{role: 'user', content: chatContext()}, {role: 'assistant', content: 'Ready. Ask me about your skills.'},
+  ...turns.slice(-12).map(m => ({role: m.role, content: m.content})), {role: 'user', content: text}];
+ try {
+  const r = await sample(msgs, {signal: my.signal, cache: false, onText: ({text: t}) => { reply.content = t; drawChat(); }});
+  reply.content = (r && r.text) || reply.content || 'No answer came back. Ask again.';
+ } catch (e) {
+  reply.err = true;
+  if (e && e.code === 'not_granted') { sample = null; askBtn.hidden = true; fab.hidden = true; }
+  reply.content = e && e.code === 'rate_limited' ? 'Claude is busy right now. Wait a minute, then ask again.'
+   : e && e.name === 'AbortError' ? 'Stopped.' : e && e.code === 'not_granted' ? 'Claude is not available on this page.' : "Couldn't reach Claude. Try again.";
+ } finally {
+  if (cctl === my) cctl = null;
+  csend.disabled = false; drawChat();
+  if (!chat.hidden) cq.focus();
+ }
+};
+const openChat = () => { chat.hidden = false; fab.hidden = true; drawChat(); cq.focus(); };
+const closeChat = () => { chat.hidden = true; fab.hidden = !sample; if (!fab.hidden) fab.focus(); };
+fab.addEventListener('click', openChat);
+document.getElementById('chat-close').addEventListener('click', closeChat);
+document.getElementById('chat-clear').addEventListener('click', () => { if (cctl) cctl.abort(); cctl = null; convo = []; csend.disabled = false; drawChat(); cq.focus(); });
+document.getElementById('chat-form').addEventListener('submit', e => { e.preventDefault(); sendChat(cq.value); });
+cq.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(cq.value); } });
+chat.addEventListener('keydown', e => { if (e.key === 'Escape') closeChat(); });
+clog.addEventListener('click', e => { const b = e.target.closest('.start'); if (b) sendChat(b.textContent); });
+if (window.claude && claude.use) claude.use('sample').then(s => {
+ if (!s) return;
+ sample = s; askBtn.hidden = false; fab.hidden = !chat.hidden;
+ hint.textContent += ' Press Enter or Ask Claude for its top picks, with the reason for each.';
+}, () => {});
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+ filter = c.dataset.f;
+ document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+ render();
+}));
+q.addEventListener('input', render);
+sel.addEventListener('change', render);
+
+fetch('skills.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+ S = Array.isArray(d.rows) ? d.rows : []; DAYS = +d.days || 0;
+ document.getElementById('days').textContent = DAYS; document.getElementById('built').textContent = String(d.built || '');
+ index(); route(); bars(); render();
+}).catch(() => { count.textContent = "Couldn't load the skill list (skills.json). Reload the page to try again."; });
+}
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 | Tracker | `non-live-hours` | Monthly non-live hours report. Run `non-live-repo-audit` per repo first; the runbook then drives the `bd-to-excel` engine. Internal, local-only (gitignored, not shipped) |
 | Meta | `find-skills` | "Is there a skill for X?" — discover and install a skill that doesn't exist locally yet |
 | Meta | `write-a-skill` | No skill exists and none is installable — author one with proper structure and progressive disclosure |
+| Meta | `skill-roster` | **Only a person starts it**, by typing `/skill-roster`; Claude never invokes it. Builds or refreshes a private page of every skill installed on the machine, grouped by job, with search, an example prompt per skill and a side chat. If asked for it, tell the person to type the command |
 | Ops | `bw-secrets` | Create / modify / remove Bitwarden items, including shared org collections, via the `bw` CLI |
 | Ops | `caliber-it-email` | Send a Caliber-branded email as the IT team from `no-reply@calibercompletions.com` (SES SMTP on UBNT01): wording checked for AI filler, a one-click action for the reader, test send first |
 | Ops | `update-opencode` | Update Opencode and the Oh-My-OpenAgent plugin |

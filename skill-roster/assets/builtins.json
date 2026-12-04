@@ -1,0 +1,20 @@
+[
+{"id": "code-review", "desc": "Review the current diff, a pull request, branch or path for correctness bugs at a chosen effort level; ultra runs a deep multi-agent cloud review. --comment posts findings on the PR, --fix applies them."},
+{"id": "simplify", "desc": "Review the changed code for reuse, simplification, efficiency and altitude cleanups, then apply the fixes. Quality only; it does not hunt for bugs."},
+{"id": "ship-local", "cmd": "/ship", "typed": true, "desc": "Typed as /ship. Commit and push your work on GitHub, open a pull request if there is none, review it, fix real problems and watch it until merged or closed, for up to 7 days. Never merges. Only the user can start it."},
+{"id": "steward", "typed": true, "desc": "Watch the current branch's open pull request and handle CI failures, conflicts and review comments until merged or closed, for up to 7 days. Never merges. Only the user can start it."},
+{"id": "fewer-permission-prompts", "desc": "Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to the project's .claude/settings.json to cut permission prompts."},
+{"id": "claude-approvals", "desc": "Use before creating, changing or explaining a Claude Approvals policy file (.claude/approvals.yml) or custom classifier; edits that look harmless can let changes merge unreviewed."},
+{"id": "loop", "desc": "Run a prompt or slash command on a recurring interval (for example /loop 5m /foo), or let the model pace itself. For polling status or repeating a task, not one-off tasks."},
+{"id": "schedule", "desc": "Create, update, list or run cloud scheduled tasks: each starts a cloud agent on a cron schedule or once at a set time."},
+{"id": "claude-api", "desc": "Reference for the Claude API and Anthropic SDK: model ids, pricing, parameters, streaming, tool use, MCP, agents, caching, token counting, model migration. Read first whenever Claude or an LLM-shaped task comes up."},
+{"id": "workflow-authoring", "desc": "Reference for writing a Workflow tool script: script API, gotchas, resume, quality patterns. Load before writing a workflow the user has already opted into."},
+{"id": "claude-in-chrome", "desc": "Automate your own Chrome browser: click, fill forms, take screenshots, read console logs and navigate, in your signed-in Chrome session."},
+{"id": "run", "desc": "Launch and drive this project's app to see a change working: run, start or screenshot it, or confirm a change in the real app rather than only in tests."},
+{"id": "plugin-authoring", "desc": "Make a mod: a change to Claude's own interface or behaviour, such as a theme, side panel, band, status line, toast, slash command or hook."},
+{"id": "init", "desc": "Create a CLAUDE.md file that documents the codebase for future sessions."},
+{"id": "security-review", "desc": "Run a security review of the pending changes on the current branch."},
+{"id": "update-config", "desc": "Configure Claude Code through settings.json: hooks for automatic behaviours, permissions, environment variables, and hook troubleshooting."},
+{"id": "keybindings-help", "desc": "Customize keyboard shortcuts: rebind keys or add chord bindings in ~/.claude/keybindings.json."},
+{"id": "dataviz", "desc": "Read before making any chart, graph, plot or dashboard in any medium: a method for elegant, accessible charts that read as one system in light and dark."}
+]
