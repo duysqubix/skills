@@ -127,6 +127,20 @@ export async function completeTask(id: string): Promise<Task> {
 // Step 3: Test passes → bug fixed, regression guarded
 ```
 
+## Ordering and Rule Changes: Test Against the Old Code
+
+When the change is to a rule that orders or groups events (which event closes a span, how ties
+at the same instant resolve, which record wins), hand-picked examples miss the cases that hurt.
+Before review:
+
+- **Write a seeded random test that runs the old and the new code side by side** on generated
+  inputs, and assert what must NOT change (old data reads the same) and what must hold in the
+  new behaviour (no two spans overlap, nothing stays open forever).
+- **Squeeze the time range** so events often land at the SAME instant: ties are where ordering
+  rules break.
+- **Commit any test a reviewer used to find a bug.** A reviewer's scratch test that caught a
+  defect is the best regression guard you have; leaving it in a scratch folder throws it away.
+
 ## The Test Pyramid
 
 Invest testing effort according to the pyramid — most tests should be small and fast, with progressively fewer tests at higher levels:
