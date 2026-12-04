@@ -65,6 +65,7 @@ bd reopen <id>
 
 - **Rule 13:** a bead's status must always reflect reality — transition it the moment reality changes.
 - **Rule 5:** the orchestrator is the *sole authority* on whether a feature was built correctly, a bug truly fixed, or an item triaged properly. A sub-agent's "done" is an input, not a decision.
+- **Done means its Acceptance is met.** Before proposing or making a close, tick each Acceptance item (and any "still open" list in its comments) against evidence: a merged commit, a test, a production check. A bead's last comment ("merged", "live on prod") is not that evidence. Until checked, call it "may be done, checking" — never "done" — in what you tell the user.
 
 ---
 
@@ -88,6 +89,10 @@ bd label list   <id>                        # inspect
 ```
 
 **Always pair a *signal* label with a `bd comment` explaining why.**
+
+**Some labels start jobs.** On a shared tracker, a label can be an order to an automation (for example a release runner that ships to production on `release`, or a dispatcher on `auto`). Before adding any label that is not in the tables below, find what reads it (the project's AGENTS.md, its deploy skill, the runners' code). Never put such a label on a planning or tracking bead.
+
+**Read back after every write** that matters (`bd show <id>`): a shared tracker can be changed by runners and other agents within seconds, and `bd` output thrown away (`>/dev/null`) hides it.
 
 ### Signal labels — sub-agents RAISE, orchestrator ACTS
 | Label | Meaning |
