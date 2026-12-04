@@ -178,7 +178,7 @@ class Builder:
             if not b.get("alt"):
                 self.warnings.append(f"Missing alt text for {b['src']}")
             return (f'<div style="margin:12px 0 10px 0;"><img src="{self.key(b["src"])}" width="{w}" '
-                    f'alt="{html.escape(b.get("alt", ""))}" style="display:block;width:{w}px;max-width:100%;'
+                    f'alt="{html.escape(b.get("alt", ""))}" class="rn-img" style="display:block;width:{w}px;max-width:100%;'
                     f'height:auto;border:1px solid {LINE};" />{self.caption(b.get("caption"))}</div>')
         if kind == "img_pair":
             w = num(b.get("width", 230), 50, 258, "img_pair width")  # 2 x 258 + 16px gap = 532
@@ -188,10 +188,10 @@ class Builder:
                     self.warnings.append(f"Missing alt text for {im['src']}")
                 pad = "padding-right:16px;" if i == 0 else ""
                 cells.append(
-                    f'<td valign="top" style="{pad}"><img src="{self.key(im["src"])}" width="{w}" '
+                    f'<td class="rn-col" valign="top" style="{pad}"><img class="rn-img" src="{self.key(im["src"])}" width="{w}" '
                     f'alt="{html.escape(im.get("alt", ""))}" style="display:block;width:{w}px;height:auto;'
                     f'border:1px solid {LINE};" />{self.caption(im.get("caption"))}</td>')
-            return ('<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+            return ('<table class="rn-pair" role="presentation" cellpadding="0" cellspacing="0" border="0" '
                     f'style="margin:12px 0 10px 0;"><tr>{"".join(cells)}</tr></table>')
         sys.exit(f"Unknown block type: {kind}")
 
@@ -200,7 +200,7 @@ class Builder:
 
     # ---- sections
     def h2(self, title):
-        return (f'<tr><td style="padding:30px 32px 6px 32px;"><h2 style="margin:0;font-family:{FONT};'
+        return (f'<tr><td class="rn-pad" style="padding:30px 32px 6px 32px;"><h2 style="margin:0;font-family:{FONT};'
                 f'font-size:19px;line-height:26px;font-weight:600;color:{INK};border-bottom:2px solid '
                 f'{self.accent};padding-bottom:6px;">{self.t(title)}</h2></td></tr>')
 
@@ -208,7 +208,7 @@ class Builder:
         hu = self.s.get("heads_up")
         if not hu:
             return ""
-        return (f'<tr><td style="padding:22px 32px 0 32px;"><table role="presentation" width="100%" '
+        return (f'<tr><td class="rn-pad" style="padding:22px 32px 0 32px;"><table role="presentation" width="100%" '
                 f'cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="{tint(self.accent)}" style="background:{tint(self.accent)};'
                 f'border-left:4px solid {self.accent};padding:16px 20px;">'
                 f'<div style="font-family:{FONT};font-size:17px;line-height:24px;font-weight:600;'
@@ -220,7 +220,7 @@ class Builder:
         intro = s.get("intro", [])
         intro_html = "".join(self.p(x, 0 if i == len(intro) - 1 else 14) for i, x in enumerate(intro))
         sections = "".join(
-            self.h2(sec["title"]) + f'<tr><td style="padding:4px 32px 0 32px;">{self.blocks(sec["blocks"])}</td></tr>'
+            self.h2(sec["title"]) + f'<tr><td class="rn-pad" style="padding:4px 32px 0 32px;">{self.blocks(sec["blocks"])}</td></tr>'
             for sec in s.get("sections", []))
         closing = "".join(self.p(x, 18) for x in s.get("closing", []))
         signoff = s.get("signoff", ["Thanks,", "[Your name]"])
@@ -230,18 +230,33 @@ class Builder:
         pre = (f'<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{html.escape(s["preheader"])}</div>'
                if s.get("preheader") else "")
         return f'''<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(s.get("subject", "Update"))}</title></head>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(s.get("subject", "Update"))}</title>{RESPONSIVE_CSS}</head>
 <body style="margin:0;padding:0;background:#F3F4F6;">{pre}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F3F4F6" style="background:#F3F4F6;"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:600px;max-width:100%;background:#FFFFFF;border:1px solid {LINE};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F3F4F6" style="background:#F3F4F6;"><tr><td class="rn-wrap" align="center" style="padding:24px 12px;">
+<table class="rn-card" role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:600px;max-width:100%;background:#FFFFFF;border:1px solid {LINE};">
 <tr><td bgcolor="{self.accent}" style="background:{self.accent};height:6px;line-height:6px;font-size:0;mso-line-height-rule:exactly;">&nbsp;</td></tr>
-<tr><td style="padding:28px 32px 0 32px;">{eyebrow}
-<h1 style="margin:0 0 20px 0;font-family:{FONT};font-size:24px;line-height:31px;font-weight:600;color:{INK};">{self.t(s.get("title", ""))}</h1>
+<tr><td class="rn-pad" style="padding:28px 32px 0 32px;">{eyebrow}
+<h1 class="rn-h1" style="margin:0 0 20px 0;font-family:{FONT};font-size:24px;line-height:31px;font-weight:600;color:{INK};">{self.t(s.get("title", ""))}</h1>
 {intro_html}</td></tr>
 {self.heads_up()}
 {sections}
-<tr><td style="padding:26px 32px 32px 32px;">{closing}{signoff_html}</td></tr>
+<tr><td class="rn-pad" style="padding:26px 32px 32px 32px;">{closing}{signoff_html}</td></tr>
 </table></td></tr></table></body></html>'''
+
+
+# Phones (Gmail, Apple Mail, Outlook mobile): full-width card, tighter sides, stacked image pairs.
+# Desktop Outlook ignores media queries and keeps the fixed 600 px layout.
+RESPONSIVE_CSS = (
+    "<style>@media only screen and (max-width:620px){"
+    ".rn-wrap{padding:0 !important}"
+    ".rn-card{width:100% !important;border-left:0 !important;border-right:0 !important}"
+    ".rn-pad{padding-left:18px !important;padding-right:18px !important}"
+    ".rn-h1{font-size:21px !important;line-height:27px !important}"
+    ".rn-pair{width:100% !important}"
+    ".rn-col{display:block !important;width:100% !important;padding:0 0 12px 0 !important}"
+    ".rn-img{width:100% !important;max-width:100% !important;height:auto !important}"
+    "}</style>"
+)
 
 
 def main():
