@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: prd-then-spec
+expected_outcome: |
+  Routes the PRD to create-prd and chains spec-driven-development after it for the engineering side.

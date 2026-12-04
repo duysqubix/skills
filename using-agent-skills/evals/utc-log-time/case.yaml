@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: utc-log-time
+expected_outcome: |
+  Answers 3:14 PM (15:14) on 2026-12-02, labelled CST, because Central Time is UTC-6 on that date.

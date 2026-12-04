@@ -9,7 +9,39 @@
 #   irm https://raw.githubusercontent.com/duysqubix/skills/main/install.ps1 | iex
 #
 # Env overrides: $env:AGENTS_SKILLS_DIR, $env:CLAUDE_SKILLS_DIR, $env:SKILLS_REPO, $env:SKILLS_BRANCH
+#
+# Session hook: adds one SessionStart hook to Claude Code's settings ($env:CLAUDE_SETTINGS_FILE,
+# default ~\.claude\settings.json) that prints the top of the using-agent-skills router at startup,
+# after /clear and after every compaction. Added once, with a .bak-skills backup; never fails the
+# install. Off: $env:SKILLS_SESSION_HOOK = '0'.
 $ErrorActionPreference = 'Stop'
+
+function Add-SessionHook([string]$Dest, [string]$Settings) {
+    try {
+        $skill = Join-Path $Dest 'using-agent-skills\SKILL.md'
+        if ($env:SKILLS_SESSION_HOOK -eq '0' -or -not (Test-Path -LiteralPath $skill)) { return 'not added (turned off, or the router is missing)' }
+        if (-not (Test-Path -LiteralPath $Settings) -and -not (Get-Command claude -ErrorAction SilentlyContinue)) { return 'not added (Claude Code not found)' }
+        $raw = if (Test-Path -LiteralPath $Settings) { [IO.File]::ReadAllText($Settings) } else { '' }
+        $data = if ($raw.Trim()) { $raw | ConvertFrom-Json } else { New-Object PSObject }
+        if (-not $data.PSObject.Properties['hooks']) { $data | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object PSObject) }
+        $ss = @($data.hooks.SessionStart | Where-Object { $_ })
+        if (@($ss | ForEach-Object { $_.hooks } | Where-Object { "$($_.command)" -like '*session-card*' }).Count) { return "already in $Settings" }
+        # Inline PowerShell, not a .ps1 file, so no execution policy blocks it. It prints SKILL.md without its
+        # front matter, down to the session-card-end marker (as scripts/session-card.sh does elsewhere).
+        # No double quotes inside: Windows strips them when the command is passed to powershell.exe.
+        $cmd = @'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8; $f = 'SKILLPATH'; if (Test-Path -LiteralPath $f) { $t = [IO.File]::ReadAllText($f) -replace '(?s)\A---\r?\n.*?\r?\n---\r?\n', ''; $i = $t.IndexOf('<!-- session-card-end'); if ($i -ge 0) { $t = $t.Substring(0, $i) }; [Console]::Out.Write('Skill router (using-agent-skills), printed by a session hook at startup and after compaction. Pick skills with it; invoke using-agent-skills for the family tables under these routes.' + [char]10 + [char]10 + $t) }
+'@
+        $cmd = $cmd.Replace('SKILLPATH', $skill.Replace("'", "''"))
+        $ss += [pscustomobject]@{ matcher = 'startup|clear|compact'; hooks = @([pscustomobject]@{ type = 'command'; shell = 'powershell'; command = $cmd }) }
+        if ($data.hooks.PSObject.Properties['SessionStart']) { $data.hooks.SessionStart = $ss } else { $data.hooks | Add-Member -NotePropertyName SessionStart -NotePropertyValue $ss }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Settings) | Out-Null
+        $utf8 = New-Object Text.UTF8Encoding $false
+        if ($raw) { [IO.File]::WriteAllText("$Settings.bak-skills", $raw, $utf8) }
+        [IO.File]::WriteAllText($Settings, ($data | ConvertTo-Json -Depth 64), $utf8)
+        if ($raw) { return "added to $Settings (backup: $Settings.bak-skills)" } else { return "added to $Settings" }
+    } catch { return "not added ($($_.Exception.Message)); add it by hand, see using-agent-skills\reference\update.md" }
+}
 
 $Repo   = if ($env:SKILLS_REPO)       { $env:SKILLS_REPO }       else { 'duysqubix/skills' }
 $Branch = if ($env:SKILLS_BRANCH)     { $env:SKILLS_BRANCH }     else { 'main' }
@@ -54,9 +86,13 @@ try {
         }
     }
 
+    $settingsFile = if ($env:CLAUDE_SETTINGS_FILE) { $env:CLAUDE_SETTINGS_FILE } else { Join-Path $env:USERPROFILE '.claude\settings.json' }
+    $hookNote = Add-SessionHook -Dest $Dest -Settings $settingsFile
+
     Write-Host ''
     Write-Host "Installed/updated $installed skill(s) into $Dest"
     if ($linked -gt 0) { Write-Host "Linked $linked new skill(s) into $ClaudeDir for Claude Code" }
+    Write-Host "Session hook: $hookNote"
     Write-Host "Your other skills in $Dest were left untouched."
     Write-Host 'Start a new agent session to pick them up.'
 }

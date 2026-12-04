@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: beads-repo-bug
+expected_outcome: |
+  Puts using-beads first, routes the fix through debugging-and-error-recovery and test-driven-development, and adds no spec or product-management skills.

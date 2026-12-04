@@ -1,8 +1,3 @@
----
-name: reference-security-ops
-description: Security Operations family (12 curated + 817-skill library) — offensive and DevSecOps technique playbooks. Loaded from using-agent-skills when a task is about actively testing for a vulnerability class.
----
-
 # Security Operations — curated cybersecurity (12 + full library)
 
 Hands-on offensive / operational security playbooks. **Routing:** these are *technique playbooks*; `security-and-hardening` stays for *prevention while building*; the built-in `security-review` skill stays for *whole-codebase audit orchestration*; `ci-cd-and-automation` stays for *generic* CI (these add the *security gates*).
@@ -22,5 +17,5 @@ Hands-on offensive / operational security playbooks. **Routing:** these are *tec
 | AI / agent security | `testing-prompt-injection-in-rag-pipelines` | Probe RAG for injection via poisoned context / embeddings |
 | AI / agent security | `auditing-mcp-servers-for-tool-poisoning` | Scan MCP servers for poisoning, SSRF, unauth exposure |
 
-> **Full library (on-demand):** 817 cybersecurity skills are cloned at `~/.repos/Anthropic-Cybersecurity-Skills/skills/`. The 12 above are curated for app / dev work. For any other domain — DFIR, threat hunting, cloud IR, OT/ICS, malware RE, forensics, red-team C2, compliance — browse that directory and copy the specific `<skill>/` folder into `~/.agents/skills/` on demand. Authorized use only. For reverse engineering a shipped binary, package, or firmware sample, start with `reverse-engineer-anything` (REA) before browsing the library.
+> **Full library (on-demand):** over 800 cybersecurity skills are cloned at `~/.repos/Anthropic-Cybersecurity-Skills/skills/`. The 12 above are curated for app / dev work. For any other domain — DFIR, threat hunting, cloud IR, OT/ICS, malware RE, forensics, red-team C2, compliance — browse that directory and copy the specific `<skill>/` folder into `~/.agents/skills/` on demand. Authorized use only. For reverse engineering a shipped binary, package, or firmware sample, start with `reverse-engineer-anything` (REA) before browsing the library.
 

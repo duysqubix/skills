@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: idor-testing
+expected_outcome: |
+  Routes the active testing to testing-for-broken-access-control from the security operations family.

@@ -1,8 +1,3 @@
----
-name: reference-ops-and-meta
-description: Multi-Model Orchestration (ask) and Workflow Ops & Meta (tracker, skill-library, toolchain) families. Loaded from using-agent-skills for cross-vendor second opinions or work that operates on the tracker or the skill library itself.
----
-
 # Multi-Model Orchestration — `oh-my-claudecode` plugin
 
 Cross-vendor advisors. Every other skill in this library runs *inside* Claude; this family reaches **outside** it for independent perspectives, then Claude reconciles them.
@@ -13,7 +8,7 @@ Cross-vendor advisors. Every other skill in this library runs *inside* Claude; t
 | `astra-review` | Adversarial Codex (gpt-6-astra) review rounds on a worktree's branch or working tree, through the Codex plugin runtime. Use when the user asks for a Codex/Astra review or a number of review rounds |
 | `oracle` | Read-only Codex (gpt-6-astra) advice on a decision before making it; saves the question and answer. Use when the user says to consult the Oracle or ask Codex/Astra first |
 
-**Cross-vendor check with `ask`** (the retired `ccg` wrapper did this; OMC 5.x removed it): split the request into two advisor prompts — Codex takes architecture / correctness / backend / risk / test strategy, Antigravity (`agy`) or Gemini takes UX / content clarity / alternatives / docs polish — run both via `omc ask`, read the artifacts from `.omc/artifacts/ask/`, then return **one** answer with agreements, explicit conflicts, chosen direction + rationale, and an action checklist.
+**Cross-vendor check with `ask`:** split the request into two advisor prompts — Codex takes architecture / correctness / backend / risk / test strategy, Antigravity (`agy`) or Gemini takes UX / content clarity / alternatives / docs polish — run both via `omc ask`, read the artifacts from `.omc/artifacts/ask/`, then return **one** answer with agreements, explicit conflicts, chosen direction + rationale, and an action checklist.
 
 **Requirements & fallbacks:** needs `omc` plus at least one of `codex` / `agy` / `gemini` on PATH. Antigravity (`agy`) is the intended second lane; where it isn't installed, `gemini` takes that lane. With only one provider, continue and **state which perspective is missing**. With none, answer as Claude alone and say the external advisors were unavailable.
 
@@ -27,7 +22,7 @@ Skills that operate on the tracker, the toolchain, or the skill library itself r
 
 | Group | Skill | When to invoke |
 |---|---|---|
-| Tracker | `using-beads` | **Invoke first on every task** — `bd` reference + the bead-based SDLC. Inject into every sub-agent |
+| Tracker | `using-beads` | **Invoke first in a repo that tracks work in beads** (it has a `.beads/` folder) — `bd` reference + the bead-based SDLC. Inject into every sub-agent there. Personal repos skip it unless the user asks |
 | Tracker | `to-issues` | Break an approved plan / spec / PRD into tracer-bullet vertical-slice issues |
 | Tracker | `refinement-board` | Refine proposed work items with the user on an artifact page: a comment thread per item, whose turn it is at a glance, decisions inline; file only what the user marks Ready to file |
 | Tracker | `bd-to-jira` | Sync closed beads into Jira stories (epic link, sprint, Done transition, worklog); labels synced beads |

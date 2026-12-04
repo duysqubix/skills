@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: over-engineered-module
+expected_outcome: |
+  Routes the review to ponytail-review or ponytail-audit and to none of the simplicity skills ponytail replaces.

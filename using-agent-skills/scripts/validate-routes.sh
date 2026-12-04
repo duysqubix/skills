@@ -5,6 +5,8 @@
 #   - every skill name the docs cite actually exists (no dead routes)
 #   - the "(N skills)" counts in family headings match their tables
 #   - every reference/ file linked from SKILL.md exists (no broken links)
+#   - SKILL.md stays small enough to survive compaction whole
+#   - the session card (SKILL.md down to its marker) fits Claude Code's hook output cap
 #
 # Usage: ./scripts/validate-routes.sh [skills-root]
 # Exit:  0 = clean, 1 = drift found.
@@ -23,8 +25,12 @@ fail=0
 mapfile -t DOCS < <(printf '%s\n' "$DOC"; find "$HERE/reference" -name '*.md' 2>/dev/null | sort)
 
 # Names that legitimately appear without being a directory in $ROOT:
-# source-repo names, documented renames, plugin skills, and CLI built-ins.
-ALLOW='^(pm-skills|taste-skill|stop-slop|interview-script|summarize-interview|oh-my-claudecode|ai-slop-cleaner|autopilot|ralph|ralplan|team|ask|code-review|simplify|security-review|frontend-design|skill-name|reference|scripts|i-have-adhd|ponytail-(review|audit|debt))$'
+# source-repo names, documented renames, plugin skills, CLI built-ins, and
+# third-party skills the router names only to steer agents away from them.
+ALLOW='^(pm-skills|taste-skill|stop-slop|interview-script|summarize-interview|oh-my-claudecode|ai-slop-cleaner|autopilot|ralph|ralplan|team|ask|code-review|simplify|security-review|frontend-design|skill-name|reference|scripts|i-have-adhd|ponytail-(review|audit|debt)|hallmark|humanizer|ui-ux-pro-max|skill-creator|chrome-browser|claude-in-chrome|codebase-memory|session-card(-end)?)$'
+
+# Internal skills are gitignored in the repo (never published) but routed on purpose.
+IGNORED=$(sed -nE 's|^/([a-z0-9-]+)/$|\1|p' "$ROOT/.gitignore" 2>/dev/null)
 
 echo "== orphans: installed but unreachable from any doc =="
 while IFS= read -r s; do
@@ -35,6 +41,7 @@ echo "== dead routes: cited by a doc but not installed =="
 while IFS= read -r n; do
   [[ "$n" =~ $ALLOW ]] && continue
   [ -d "$ROOT/$n" ] && continue
+  grep -qxF -- "$n" <<<"$IGNORED" && continue
   [[ "$n" != *-* ]] && continue   # skip backticked prose words
   echo "  DEAD    $n"; fail=1
 done < <(grep -hoE '`[a-z][a-z0-9-]+`' "${DOCS[@]}" | tr -d '`' | sort -u)
@@ -56,6 +63,16 @@ for f in "${DOCS[@]}"; do
     fi
   done < <(grep -nE '^#+ .*\([0-9]+[^)]*skills?\)' "$f")
 done
+
+echo "== size: SKILL.md under the 5,000-token compaction re-attach cap =="
+# ponytail: chars/4 estimates tokens; 16000 chars leaves ~1000 tokens of margin. Use a tokenizer if it gets close.
+chars=$(wc -c <"$DOC")
+[ "$chars" -le 16000 ] || { echo "  BIG     SKILL.md is $chars chars (~$((chars / 4)) tokens); keep it under 16000"; fail=1; }
+
+echo "== session card: what the SessionStart hook prints, under 9,500 chars =="
+grep -q '<!-- session-card-end' "$DOC" || { echo "  MISSING the session-card-end marker in SKILL.md"; fail=1; }
+card=$(sh "$HERE/scripts/session-card.sh" | wc -m)
+[ "$card" -le 9500 ] || { echo "  BIG     session card is $card chars; Claude Code swaps hook output over 10000 for a file path"; fail=1; }
 
 [ $fail -eq 0 ] && echo "OK — routes clean." || echo "drift found (see above)."
 exit $fail

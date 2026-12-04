@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: discuss-items-first
+expected_outcome: |
+  Routes the item-by-item discussion to refinement-board; filing comes only after the items are agreed.

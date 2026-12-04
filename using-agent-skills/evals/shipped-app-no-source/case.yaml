@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: shipped-app-no-source
+expected_outcome: |
+  Routes the work to reverse-engineer-anything, not to the debugging skill meant for code we own.

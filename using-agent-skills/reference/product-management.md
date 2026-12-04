@@ -1,8 +1,3 @@
----
-name: reference-product-management
-description: Product Management family (70 skills) — discovery, strategy, execution, research, analytics, GTM, marketing. Loaded from using-agent-skills when a task is PM-flavored.
----
-
 # Product Management — `pm-skills` (70 skills)
 
 Product lens: discovery, strategy, execution, research, analytics, GTM, marketing, AI-shipping. Auto-load on PM-flavored tasks (PRDs, roadmaps, OKRs, personas, pricing, launches). Typical flow: **discovery → strategy → execution → GTM → ship**.
