@@ -38,7 +38,7 @@ bd create --type=epic --title="Billing" --description="..."    # 2. create one O
 bd create --type=feature --parent=<epic-id> --title="..." --description="..."
 ```
 
-- **Reuse over proliferation (Rule 3):** prefer an existing epic. Create a new one only when nothing genuinely fits. **If you are unsure how to categorize a bead → STOP and ask the user.** (The orchestrator decides; a sub-agent surfaces the question via comment + `needs-human-input`.)
+- **Reuse over proliferation (Rule 3):** prefer an existing epic. Create a new one only when nothing genuinely fits. **If you are unsure how to categorize a bead → STOP and ask the user.** (The orchestrator decides; a sub-agent surfaces the question via comment + `needs-human-input`.) When two or more epics fit, file under the best one and name it and the runner-up in your reply.
 - Children **inherit the epic's labels** by default (sprint, `no-live`, …). Use `--no-inherit-labels` to opt out, or `bd label propagate <epic-id> <label>` to push a label down later.
 
 ---
@@ -134,6 +134,8 @@ bd config get custom.sprint
 3. **`today > custom.sprint.expires`** → STOP and notify the user:
    *"⚠️ Sprint `S07` expired on 2026-07-15 — what's the next sprint label and its end date?"* → update both config keys → continue.
 4. **Otherwise** → stamp the current `S[nn]` on the bead (`--labels S07` on create, or `bd label add <id> S07`).
+
+**Exception:** if recent beads in this tracker carry no sprint label, file without one and say so. Some trackers have dropped sprints, and the stop-and-ask in steps 2 and 3 is then noise.
 
 ```bash
 TODAY=$(date +%F); EXP=$(bd config get custom.sprint.expires)
