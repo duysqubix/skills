@@ -19,3 +19,4 @@ Thumbs.db
 .idea/
 .vscode/
 .omc/
+__pycache__/
