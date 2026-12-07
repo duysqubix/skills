@@ -102,9 +102,11 @@ def die(msg, **extra):
 
 
 def bare(name):
-    """A plain file name: not '.' or '..', no leading '.' or '-', no '/' or '\\', no control
-    characters."""
-    return (isinstance(name, str) and name not in ("", ".", "..") and not name.startswith((".", "-"))
+    """A plain ASCII file name: not '.' or '..', no leading '.' or '-', no '/' or '\\', no
+    control characters. The inbox only makes names of [A-Za-z0-9._-], so non-ASCII (bidi
+    overrides, look-alike quotes, line separators) is refused and nothing real is lost."""
+    return (isinstance(name, str) and name.isascii() and name not in ("", ".", "..")
+            and not name.startswith((".", "-"))
             and not any(c in "/\\" or unicodedata.category(c) == "Cc" for c in name))
 
 
