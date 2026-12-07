@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""inbox: client for the owner's agent inbox.
+
+Runs the `agent-inbox` CLI: on this machine, or over ssh on the inbox host. These
+subcommands pass through: address, list, show, files, wait, done, keep, rejected; see
+`inbox --help`. Two differ:
+
+  inbox get <id> [name] [--to DIR]   copy attachments into DIR (default: the current
+                                     directory) and print the local paths as JSON
+  inbox allow <address>              refused: only the owner adds senders. It prints the
+                                     command for the owner to run themselves.
+
+Settings, each from the environment or else a shell-style KEY=value line in
+~/.config/agent-inbox/env:
+  AGENT_INBOX_SSH   user@host of the inbox host; unset or empty means the CLI runs here
+  AGENT_INBOX_CLI   the command on that host (default: agent-inbox)
+Python 3 stdlib only.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path.home() / ".config" / "agent-inbox" / "env"
+
+
+def setting(key):
+    """$KEY, else its KEY=value line in CONFIG (shell rules: quotes, # comments, export)."""
+    if key in os.environ:
+        return os.environ[key]
+    try:
+        lines = CONFIG.read_text().splitlines()
+    except FileNotFoundError:
+        return ""
+    for line in lines:
+        words = shlex.split(line, comments=True)
+        if words[:1] == ["export"]:
+            words = words[1:]
+        k, sep, v = (words[0] if words else "").partition("=")
+        if sep and k == key:
+            return v
+    return ""
+
+
+HOST = setting("AGENT_INBOX_SSH")
+# The command on the host. Unquoted on purpose: the remote shell expands ~.
+REMOTE_CLI = setting("AGENT_INBOX_CLI") or "agent-inbox"
+SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30"]
+ID_RE = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
+
+
+def on_host():
+    return not HOST or socket.gethostname().split(".")[0] == HOST.rpartition("@")[2]
+
+
+def run(args, capture=False):
+    if on_host():
+        cmd = [*shlex.split(os.path.expanduser(REMOTE_CLI)), *args]
+    else:
+        cmd = ssh(" ".join([REMOTE_CLI, *map(shlex.quote, args)]))
+    try:
+        return subprocess.run(cmd, capture_output=capture, text=True)
+    except OSError as e:  # not found; PermissionError when a PATH folder is unreadable
+        hint = "" if HOST else (f" If the inbox lives on another host, set AGENT_INBOX_SSH=user@host"
+                                f" in {CONFIG}; ask the owner for the host, never guess it.")
+        die(f"cannot run {cmd[0]} here ({e.strerror}).{hint}")
+
+
+def ssh(remote_command):
+    # The system ssh: an ssh wrapper earlier on PATH may need a TTY. `--` keeps HOST from
+    # being read as an option.
+    return ["/usr/bin/ssh", *SSH_OPTS, "--", HOST, remote_command]
+
+
+def die(msg, **extra):
+    print(json.dumps({"error": msg, **extra}, indent=2), file=sys.stderr)
+    sys.exit(2)
+
+
+def bare(name):
+    return (isinstance(name, str) and name not in ("", ".", "..") and not name.startswith(".")
+            and not any(c in name for c in "/\\\x00"))
+
+
+def free_path(dest, name):
+    """dest/name, or dest/name-2.ext etc. when that is taken (even by a dangling symlink):
+    never overwrite or write through anything."""
+    path, stem, ext, i = dest / name, Path(name).stem, Path(name).suffix, 2
+    while os.path.lexists(path):
+        path, i = dest / f"{stem}-{i}{ext}", i + 1
+    return path
+
+
+def get(argv):
+    to = "."
+    if "--to" in argv:
+        i = argv.index("--to")
+        if i + 1 >= len(argv):
+            die("--to needs a directory")
+        to = argv[i + 1]
+        del argv[i:i + 2]
+    if not 1 <= len(argv) <= 2 or not ID_RE.match(argv[0]):
+        die("usage: inbox get <id> [name] [--to DIR]")
+    mid, name = argv[0], (argv[1] if len(argv) == 2 else None)
+    r = run(["files", mid], capture=True)
+    if r.returncode:
+        sys.stderr.write(r.stderr)
+        sys.exit(r.returncode)
+    listing = json.loads(r.stdout)
+    if name in listing.get("refused", []):
+        die(f"{name!r} was refused on the inbox host (odd name or a symlink)")
+    files = [f for f in listing["attachments"] if name in (None, f["name"])]
+    if not files:
+        die(f"no attachment {name!r} in {mid}" if name else f"{mid} has no attachments")
+    dest = Path(to).expanduser().resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    got = []
+    for f in files:
+        # Names must be bare, and each path exactly <message dir>/attachments/<name>.
+        if not bare(f["name"]) or not listing["dir"].endswith("/" + mid) \
+                or f["path"] != f"{listing['dir']}/attachments/{f['name']}":
+            die(f"refusing odd attachment entry {f['name']!r}")
+        target = free_path(dest, f["name"])
+        if on_host():
+            if os.path.islink(f["path"]) or os.path.islink(os.path.dirname(f["path"])):
+                die(f"refusing {f['name']!r}: symlink")
+            with open(f["path"], "rb") as src, open(target, "xb") as out:  # x: never overwrite
+                shutil.copyfileobj(src, out)
+        else:  # cat, not scp: scp before OpenSSH 9 hands the path to the remote shell
+            with open(target, "xb") as out:
+                copied = subprocess.run(ssh(f"cat -- {shlex.quote(f['path'])}"), stdout=out)
+            if copied.returncode:
+                target.unlink()
+                die(f"could not copy {f['name']!r} (ssh exit {copied.returncode})")
+        got.append({"name": f["name"], "type": f["type"], "size": f["size"], "path": str(target)})
+    print(json.dumps(got, indent=2))
+
+
+def refuse_allow(argv):
+    addr = argv[0] if argv else "<address>"
+    remote = f"{REMOTE_CLI} allow {shlex.quote(addr)}"
+    command = remote if on_host() else f"ssh {shlex.quote(HOST)} {shlex.quote(remote)}"
+    die("only the owner adds senders: show them this command and let them run it themselves",
+        owner_command=command)
+
+
+def main():
+    argv = sys.argv[1:]
+    if argv[:1] == ["get"]:
+        return get(argv[1:])
+    if argv[:1] == ["allow"]:
+        return refuse_allow(argv[1:])
+    sys.exit(run(argv).returncode)
+
+
+if __name__ == "__main__":
+    main()
