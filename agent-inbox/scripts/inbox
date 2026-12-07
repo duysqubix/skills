@@ -24,27 +24,46 @@ import shutil
 import socket
 import subprocess
 import sys
+import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 CONFIG = Path.home() / ".config" / "agent-inbox" / "env"
 
 
-def setting(key):
-    """$KEY, else its KEY=value line in CONFIG (shell rules: quotes, # comments, export)."""
-    if key in os.environ:
-        return os.environ[key]
+def warn(msg):
+    print(f"inbox: warning: {msg}", file=sys.stderr)
+
+
+@lru_cache(maxsize=None)
+def config():
+    """CONFIG's KEY=value lines (shell rules: quotes, # comments, export); the first of a key
+    wins. A line or a whole file that can't be read is skipped with a one-line warning."""
     try:
         lines = CONFIG.read_text().splitlines()
     except FileNotFoundError:
-        return ""
-    for line in lines:
-        words = shlex.split(line, comments=True)
+        return {}
+    except (OSError, ValueError) as e:  # unreadable, a directory, not UTF-8
+        warn(f"skipping {CONFIG}: {e}")
+        return {}
+    found = {}
+    for n, line in enumerate(lines, 1):
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError as e:  # an unclosed quote
+            warn(f"skipping {CONFIG} line {n}: {e}")
+            continue
         if words[:1] == ["export"]:
             words = words[1:]
         k, sep, v = (words[0] if words else "").partition("=")
-        if sep and k == key:
-            return v
-    return ""
+        if sep:
+            found.setdefault(k, v)
+    return found
+
+
+def setting(key):
+    """$KEY, else its KEY=value line in CONFIG."""
+    return os.environ[key] if key in os.environ else config().get(key, "")
 
 
 HOST = setting("AGENT_INBOX_SSH")
@@ -83,8 +102,10 @@ def die(msg, **extra):
 
 
 def bare(name):
-    return (isinstance(name, str) and name not in ("", ".", "..") and not name.startswith(".")
-            and not any(c in name for c in "/\\\x00"))
+    """A plain file name: not '.' or '..', no leading '.' or '-', no '/' or '\\', no control
+    characters."""
+    return (isinstance(name, str) and name not in ("", ".", "..") and not name.startswith((".", "-"))
+            and not any(c in "/\\" or unicodedata.category(c) == "Cc" for c in name))
 
 
 def free_path(dest, name):
@@ -137,6 +158,11 @@ def get(argv):
             if copied.returncode:
                 target.unlink()
                 die(f"could not copy {f['name']!r} (ssh exit {copied.returncode})")
+            have = target.stat().st_size
+            if have != f["size"]:  # a cut connection can still exit 0
+                target.unlink()
+                die(f"copied {f['name']!r} is {have} bytes but the inbox says {f['size']}: removed the "
+                    f"partial copy; run get again")
         got.append({"name": f["name"], "type": f["type"], "size": f["size"], "path": str(target)})
     print(json.dumps(got, indent=2))
 
