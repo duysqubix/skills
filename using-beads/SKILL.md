@@ -20,6 +20,28 @@ description: Beads (`bd`) issue-tracker reference and the team's bead-based deve
 
 **Policy:** Conservative is the default. Commit, sync, or push only when the active user, orchestrator, or repository profile grants that authority.
 
+## Delegation brief
+
+Paste this into every sub-agent prompt. It lives here, not in WORKFLOW.md, because a compaction shows this file again but not files it links to.
+
+```
+You operate under the beads workflow — invoke /using-beads to load it.
+You are a SUB-AGENT working bead <BEAD-ID>.
+- Do NOT change any bead's status (no close / reopen / defer / set-state / --status / --claim).
+- You MAY and SHOULD add markdown comments:  bd comment <BEAD-ID> "..."
+- If you hit a blocker, need a human, need a specialist, or are ready for QA:
+  RAISE the matching signal label AND leave a comment explaining why.
+  The orchestrator will act on it and own the status change.
+- Run tests in the foreground: one call with a long timeout. Never end a turn to wait.
+- SendMessage your report once, then end the turn with "Report sent."
+  The report's first line gives the commit you tested, the test counts (pass/fail/skip) and your verdict.
+```
+
+Orchestrator close-out (not for sub-agents):
+1. `bd label remove <BEAD-ID> <signal>`, once for each signal label you acted on
+2. `bd close <BEAD-ID> --reason="..."`
+3. Add a resolution label only if the Resolution labels table in WORKFLOW.md applies.
+
 ## Core Rules
 - **Default**: Use beads for ALL task tracking (`bd create`, `bd ready`, `bd close`)
 - **Prohibited**: Do NOT use TodoWrite, TaskCreate, or markdown files for task tracking

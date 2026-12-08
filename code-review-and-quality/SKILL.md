@@ -32,6 +32,7 @@ Does the code do what it claims to do?
 - Are error paths handled (not just the happy path)?
 - Does it pass all tests? Are the tests actually testing the right things?
 - Are there off-by-one errors, race conditions, or state inconsistencies?
+- Does the change add an input to a value built in several places and compared (digest, hash, cache key, signature)? Check every builder gets it, and require one end-to-end test at a non-default value before telling anyone to use one. A default that leaves the value unchanged hides the gap.
 
 ### 2. Readability & Simplicity
 

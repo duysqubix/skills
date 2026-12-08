@@ -14,17 +14,7 @@
 | **Main orchestrator** | the agent the user talks to / that invoked `/using-beads` | Everything: create, change status, label, comment, close, resolve, judge correctness, log hours | — |
 | **Sub-agent** | any agent the orchestrator spawns | Do the work; **comment**; **raise** signal labels; add descriptive labels | **Never** change status; never judge "done"; never close |
 
-**Golden rule (Rule 6):** the orchestrator **MUST** inject `/using-beads` into every sub-agent prompt, with the bead id and the sub-agent guardrails. Paste this block into each delegation:
-
-```
-You operate under the beads workflow — invoke /using-beads to load it.
-You are a SUB-AGENT working bead <BEAD-ID>.
-- Do NOT change any bead's status (no close / reopen / defer / set-state / --status / --claim).
-- You MAY and SHOULD add markdown comments:  bd comment <BEAD-ID> "..."
-- If you hit a blocker, need a human, need a specialist, or are ready for QA:
-  RAISE the matching signal label AND leave a comment explaining why.
-  The orchestrator will act on it and own the status change.
-```
+**Golden rule (Rule 6):** the orchestrator **MUST** inject `/using-beads` into every sub-agent prompt, with the bead id and the sub-agent guardrails. Paste the delegation brief from SKILL.md into each delegation. Never search old transcripts for past briefs.
 
 ---
 

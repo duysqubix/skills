@@ -31,6 +31,8 @@ When anything unexpected happens:
 6. RESUME only after verification passes
 ```
 
+**Users still using it? Contain first.** If the suspect is shared (a release, a setting, a common code path), tell users to stop the whole flow it touches, in the message that names it, not just the item that surfaced it. Before the fix ships, offer any no-deploy workaround (a setting, a flag, a data fix, a rollback) beside waiting, with its cost, and let the user decide, even when it can't free items already stuck. Lift the hold once the suspect is ruled out or fixed.
+
 **Don't push past a failing test or broken build to work on the next feature.** Errors compound. A bug in Step 3 that goes unfixed makes Steps 4-10 wrong.
 
 ## The Triage Checklist
@@ -99,6 +101,8 @@ Which layer is failing?
 ├── External service → Check connectivity, API changes, rate limits
 └── Test itself     → Check if the test is correct (false negative)
 ```
+
+**Worked before, fails now?** From the last good run, list every release, saved setting and data change since, read from where each is actually stored. Then test the error's stated cause.
 
 **Use bisection for regression bugs:**
 ```bash
