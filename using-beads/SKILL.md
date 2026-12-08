@@ -1,11 +1,11 @@
 ---
 name: using-beads
-description: Beads (`bd`) issue-tracker reference and the team's bead-based development SDLC — epics, orchestrator/sub-agent status authority, signal/resolution/sprint labels, markdown comment audit trail, dependencies, hours logging, and opt-in cross-environment comms. Use when tracking any work (task, bug, feature, epic, chore) in a repo that uses beads, when creating/claiming/closing/labeling/commenting on beads, when delegating to sub-agents, or whenever `bd`/beads is the project tracker. In such a repo (it has a `.beads/` folder), invoke it first on every task and inject it into every sub-agent; personal repos skip it unless the user asks.
+description: Beads (`bd`) issue-tracker reference and the team's bead-based development SDLC — epics, orchestrator/sub-agent status authority, signal/resolution labels, markdown comment audit trail, dependencies, hours logging, and opt-in cross-environment comms. Use when tracking any work (task, bug, feature, epic, chore) in a repo that uses beads, when creating/claiming/closing/labeling/commenting on beads, when delegating to sub-agents, or whenever `bd`/beads is the project tracker. In such a repo (it has a `.beads/` folder), invoke it first on every task and inject it into every sub-agent; personal repos skip it unless the user asks.
 ---
 
 # Using Beads
 
-**▶ Read [WORKFLOW.md](WORKFLOW.md) FIRST.** It defines the bead-based development SDLC — epics, status authority, labels, sprints, comments-as-audit, dependencies, hours, and opt-in cross-environment comms — that governs all task tracking. This file (`SKILL.md`) is the `bd` command reference + session-close protocol.
+**▶ Read [WORKFLOW.md](WORKFLOW.md) FIRST.** It defines the bead-based development SDLC — epics, status authority, labels, comments-as-audit, dependencies, hours, and opt-in cross-environment comms — that governs all task tracking. This file (`SKILL.md`) is the `bd` command reference + session-close protocol.
 
 # 🚨 SESSION CLOSE PROTOCOL 🚨
 

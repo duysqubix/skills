@@ -84,7 +84,7 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 
 - One create per command. Write each new id down at once, in the proposal file and in the reply. If a create errors, list the parent's children (`bd children <parent>`) before retrying, because some may have landed. Delete a duplicate only after checking it has no comments or dependents.
 - Ready to file on an item that is already filed (for example, filed as part of another approved change): update the existing item's text from the thread, post a settled note, and file nothing new.
-- Beads: follow `using-beads`. Parent every bead to an epic: reuse one, or create one named `[Category] - [Description]`. Add the current sprint label `S[nn]` plus `no-live`, or `live-support` for a fix to something already live. Comment on any existing bead you change; the comment is the audit trail. If the epic says so, put no person, customer or well names in bead text.
+- Beads: follow `using-beads`. Parent every bead to an epic: reuse one, or create one named `[Category] - [Description]`. Add `no-live`, or `live-support` for a fix to something already live. Comment on any existing bead you change; the comment is the audit trail. If the epic says so, put no person, customer or well names in bead text.
 - Jira: use the conventions of the `backlog-refinement` skill.
 - After filing, put the id on the card (the "filed: id" tag) and in the reply.
 
@@ -100,10 +100,9 @@ Look: the template uses the claude-artifacts guide's "survey map" card (Overpass
 When every item is filed, check the filing, then hand tracking to a roadmap (`project-roadmap` skill).
 
 **Filing check:**
-- Every new item has its parent and the current sprint label.
+- Every new item has its parent.
 - No contradictory labels: a `live-support` bug can inherit `no-live` from its epic, so remove the inherited one.
 - Companions in another tracker are listed on the epic, each with a comment pointing back.
-- Old sprint labels inherited from the epic (an earlier `S[nn]`) can stay if the tracker's other children of that epic carry them too.
 
 **Roadmap mapping:**
 - Phase 1, "Refine the backlog": done, with its steps dated from the board's real timestamps.

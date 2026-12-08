@@ -56,7 +56,7 @@ When the user says so:
 
 When the last item is filed, the board's job ends:
 
-1. Check the filing: every new item has its parent, the current sprint label and no contradictory labels. Companions in another tracker are listed on the epic, and each one points back.
+1. Check the filing: every new item has its parent and no contradictory labels. Companions in another tracker are listed on the epic, and each one points back.
 2. Offer a roadmap, or make one if asked, with the `project-roadmap` skill: done refinement first, then the filed items grouped by delivery, open questions as gates. Details in REFERENCE.md.
 3. Link the roadmap from the board's intro line, and point the roadmap's refs at the board.
 
