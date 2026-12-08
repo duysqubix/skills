@@ -47,6 +47,8 @@ Can you reproduce the failure?
 └── NO
     ├── Gather more context (logs, environment details)
     ├── Try reproducing in a minimal environment
+    ├── Can't find the exact record, link or screen the user names?
+    │   Ask for it before concluding. Not found is not "not broken".
     └── If truly non-reproducible, document conditions and monitor
 ```
 
@@ -253,6 +255,12 @@ Add logging only when it helps. Remove it when done.
 - The bug is fixed and tests guard against recurrence
 - The log is only useful during development (not in production)
 - It contains sensitive data (always remove these)
+
+**When only production can show the failure:**
+- Before naming a suspect, compare the passing and failing case on every field the check compares.
+- Get the outside system's raw answer read-only first (the API response for that exact object, or the log lines for that exact request) and quote it in the brief.
+- A diagnostic build records every failing check, not just the first or the suspected one, with a masked shape of both sides: for links, the host, path pattern and query keys; for numbers, both values; for text, the length and a hash.
+- Don't gate a fix on a data shape you haven't seen live, and don't recommend an irreversible user step until the failing check is known.
 
 **Permanent instrumentation (keep):**
 - Error boundaries with error reporting
