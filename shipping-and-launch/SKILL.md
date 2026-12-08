@@ -288,6 +288,9 @@ Every deployment needs a rollback plan before it happens:
 - No one monitoring the deploy for the first hour
 - Production environment configuration done by memory, not code
 - "It's Friday afternoon, let's ship it"
+- Pushing a branch that deploys without reading the gate's code. Read the workflow's trigger and the gate job's `if:`, and run `gh api repos/<owner>/<repo>/environments/<env>` for the environment's protection rules. Docs like "one approval on the deploy job" can be stale. Real case, 2026-12-08: pushing a release branch deployed to prod by itself while its hold job was skipped.
+- Watching a deploy by branch name. GitHub can label a run with another branch that shares the commit. Match runs and deployments by commit SHA.
+- Stating what an environment runs without checking. Read the deployment's SHA (`gh api repos/<r>/deployments?environment=<env>`), then `git merge-base --is-ancestor <fix> <sha>` and the lockfile at that SHA.
 
 ## Verification
 
