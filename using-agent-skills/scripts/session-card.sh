@@ -1,7 +1,7 @@
 #!/bin/sh
 # SessionStart hook (matcher startup|clear|compact): print the top of the router, down to the
 # session-card-end marker, so every session and every compaction starts with the house rules and routes.
-# Claude Code swaps hook output over 10,000 characters for a file path; validate-routes.sh keeps the card under 9,500.
+# Claude Code swaps hook output over 10,000 characters for a file path; validate-routes.sh keeps the card under 9,700.
 # Never blocks a session: on any failure it prints nothing and exits 0.
 dir=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || exit 0
 f="$dir/SKILL.md"

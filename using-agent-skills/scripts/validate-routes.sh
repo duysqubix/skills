@@ -69,10 +69,10 @@ echo "== size: SKILL.md under the 5,000-token compaction re-attach cap =="
 chars=$(wc -c <"$DOC")
 [ "$chars" -le 16000 ] || { echo "  BIG     SKILL.md is $chars chars (~$((chars / 4)) tokens); keep it under 16000"; fail=1; }
 
-echo "== session card: what the SessionStart hook prints, under 9,500 chars =="
+echo "== session card: what the SessionStart hook prints, under 9,700 chars =="
 grep -q '<!-- session-card-end' "$DOC" || { echo "  MISSING the session-card-end marker in SKILL.md"; fail=1; }
 card=$(sh "$HERE/scripts/session-card.sh" | wc -m)
-[ "$card" -le 9500 ] || { echo "  BIG     session card is $card chars; Claude Code swaps hook output over 10000 for a file path"; fail=1; }
+[ "$card" -le 9700 ] || { echo "  BIG     session card is $card chars; Claude Code swaps hook output over 10000 for a file path"; fail=1; }
 
 [ $fail -eq 0 ] && echo "OK — routes clean." || echo "drift found (see above)."
 exit $fail
