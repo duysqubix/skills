@@ -56,6 +56,10 @@ They hold for every task, in Claude and Codex, until the user turns one off.
 | How Claude Code itself behaves: settings, hooks, skill loading, compaction | ask the claude-code-guide agent first; confirm with one `claude -p --settings '{...}'` probe; read the installed binary only as a last resort; save each verified fact to memory |
 | Product work, design assets, security testing, prose, tracker or library work | the families below |
 
+Look-alike defaults, a worked example, the families and tie-breakers: invoke `using-agent-skills`.
+
+<!-- session-card-end: a SessionStart hook prints this file from the top down to here (scripts/session-card.sh) -->
+
 A full feature runs spec, plan, build, test, review, commit, document, ship; most tasks need only a few of those steps. Example, in a beads repo: *"we keep getting duplicate webhook deliveries in prod"* → `using-beads` (file the bug) → `debugging-and-error-recovery` → `test-driven-development` (a failing test that pins the no-duplicates rule) → `code-review-and-quality` → `git-workflow-and-versioning`. No spec and no product skills: a bug fix doesn't need them.
 
 ## Look-alikes: one default per job
@@ -80,8 +84,6 @@ Plugins bring their own versions of common jobs, and Claude Code can't hide a pl
 | Learn how code works | `codebase-memory` | `claude-mem:smart-explore`, `caveman:caveman-explore` |
 | Say it plainly | `oh-my-claudecode:bro` | `claude-mem:what-the` |
 | Drive the user's Chrome | `claude-in-chrome` | `chrome-browser` |
-
-<!-- session-card-end: a SessionStart hook prints this file from the top down to here (scripts/session-card.sh) -->
 
 ## Families
 

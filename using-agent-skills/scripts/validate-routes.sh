@@ -6,7 +6,7 @@
 #   - the "(N skills)" counts in family headings match their tables
 #   - every reference/ file linked from SKILL.md exists (no broken links)
 #   - SKILL.md stays small enough to survive compaction whole
-#   - the session card (SKILL.md down to its marker) fits Claude Code's hook output cap
+#   - the session card (SKILL.md down to its marker) and each of its sections stay within budget
 #
 # Usage: ./scripts/validate-routes.sh [skills-root]
 # Exit:  0 = clean, 1 = drift found.
@@ -17,6 +17,16 @@ ROOT="${1:-$HOME/.agents/skills}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOC="$HERE/SKILL.md"
 fail=0
+
+# Session card budgets, in characters as scripts/session-card.sh prints them (wc -m). Each section's budget
+# is its size at the 2026-12-08 split, rounded up to the next 250, plus 10%. Claude Code swaps hook output
+# over 10,000 characters for a file path, so the whole card stays 1,000 under that. A full section takes a
+# line in only by taking one out: see reference/maintaining.md.
+CARD_INTRO_MAX=1375    # the hook's first line, the title and the intro, down to "## House rules"
+CARD_RULES_MAX=3850    # "## House rules" down to "## Route the task"
+CARD_ROUTES_MAX=2750   # "## Route the task": the beads line and the table
+CARD_POINTER_MAX=275   # everything after the table: the pointer and closing lines
+CARD_MAX=9000          # the whole card
 
 [ -r "$DOC" ] || { echo "cannot read $DOC"; exit 1; }
 [ -d "$ROOT" ] || { echo "cannot read skills root $ROOT"; exit 1; }
@@ -69,10 +79,25 @@ echo "== size: SKILL.md under the 5,000-token compaction re-attach cap =="
 chars=$(wc -c <"$DOC")
 [ "$chars" -le 16000 ] || { echo "  BIG     SKILL.md is $chars chars (~$((chars / 4)) tokens); keep it under 16000"; fail=1; }
 
-echo "== session card: what the SessionStart hook prints, under 9,700 chars =="
+echo "== session card: what the SessionStart hook prints, each section within budget, $CARD_MAX chars in all =="
 grep -q '<!-- session-card-end' "$DOC" || { echo "  MISSING the session-card-end marker in SKILL.md"; fail=1; }
-card=$(sh "$HERE/scripts/session-card.sh" | wc -m)
-[ "$card" -le 9700 ] || { echo "  BIG     session card is $card chars; Claude Code swaps hook output over 10000 for a file path"; fail=1; }
+card_part() {  # print the card lines of section $1: intro, rules, routes, pointer or all
+  sh "$HERE/scripts/session-card.sh" | awk -v want="$1" 'BEGIN { s = "intro" }
+    /^## House rules/ { s = "rules" }
+    /^## Route the task/ { s = "routes" }
+    s == "routes" && /^\|/ { t = 1 }
+    s == "routes" && t && !/^\|/ { s = "pointer" }
+    want == "all" || s == want'
+}
+budget() {  # $1 = label, $2 = section, $3 = budget
+  local n=$(( $(card_part "$2" | wc -m) ))
+  [ "$n" -le "$3" ] || { echo "  BIG     $1 is $n chars, $((n - $3)) over its budget of $3; one in, one out (reference/maintaining.md)"; fail=1; }
+}
+budget "card intro" intro "$CARD_INTRO_MAX"
+budget "card house rules" rules "$CARD_RULES_MAX"
+budget "card routes table" routes "$CARD_ROUTES_MAX"
+budget "card pointer and closing lines" pointer "$CARD_POINTER_MAX"
+budget "whole card" all "$CARD_MAX"
 
 [ $fail -eq 0 ] && echo "OK — routes clean." || echo "drift found (see above)."
 exit $fail
