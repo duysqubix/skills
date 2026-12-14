@@ -4,7 +4,8 @@
 # Downloads this library and installs ONLY the skills it provides (top-level
 # directories that contain a SKILL.md) into your agent skills directory. Each of
 # THOSE skills is clean-replaced; any other skill you already have is left fully
-# untouched — nothing else is deleted or overwritten.
+# untouched — nothing else is deleted or overwritten. The one exception: a skill
+# this library has retired (RETIRED below) is removed, with this script's link.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/duysqubix/skills/main/install.sh | sh
@@ -72,6 +73,18 @@ for skill in "$SRC"/*/; do
 done
 
 [ "$installed" -gt 0 ] || die "no skills (SKILL.md directories) found in ${REPO}@${BRANCH}"
+
+# Skills this library no longer ships: remove each one, with this script's own Claude link.
+RETIRED="ableton-mcp"
+for name in $RETIRED; do
+  if [ -L "${CLAUDE_DIR}/${name}" ] && [ "$(readlink "${CLAUDE_DIR}/${name}")" = "${DEST}/${name}" ]; then
+    rm "${CLAUDE_DIR}/${name}"
+  fi
+  if [ -d "${DEST}/${name}" ]; then
+    rm -rf "${DEST:?}/${name}"
+    say "  - ${name} (retired)"
+  fi
+done
 
 # Codex reads ${DEST} directly; Claude Code reads ${CLAUDE_DIR}, so link each
 # skill there. Never touch an entry that already exists (link or real dir),

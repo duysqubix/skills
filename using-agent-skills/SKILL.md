@@ -96,7 +96,6 @@ Load a family's reference only when its row matches the task. Family skills deci
 | Security operations | actively testing for a class of vulnerability, security gates in CI, supply chain, AI and agent security | [reference/security-ops.md](reference/security-ops.md) |
 | Second opinions and ops | Codex or Gemini advice, beads and Jira, in-app feedback reports, Bitwarden, IT email, finding or writing skills | [reference/ops-and-meta.md](reference/ops-and-meta.md) |
 | Prose | text people read: `prose-anti-slop` strips AI tells and scores the draft; `no-ai-slop` edits while keeping the writer's voice | none |
-| Music | driving a live Ableton Live session | `ableton-mcp` |
 
 ## When two skills look alike
 

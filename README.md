@@ -10,7 +10,8 @@ product, design, security, and writing workflows.
 Installs/updates **only this library's skills** into your agent skills directory
 (`~/.agents/skills`, or `%USERPROFILE%\.agents\skills` on Windows). Any other skills you
 already have are **left untouched** — nothing else is deleted or overwritten. No
-`git clone` required; re-run anytime to update.
+`git clone` required; re-run anytime to update. The one exception: a skill this
+library has retired (listed in both installers) is removed, with its Claude link.
 
 ### macOS / Linux
 

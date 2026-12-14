@@ -74,6 +74,15 @@ try {
     }
     if ($installed -eq 0) { throw "no skills (SKILL.md directories) found in $Repo@$Branch" }
 
+    # Skills this library no longer ships: remove each one, with its Claude junction.
+    # The junction goes first, and with .Delete(), which never touches its target.
+    foreach ($name in @('ableton-mcp')) {
+        $target = Join-Path $Dest $name
+        $link = Get-Item -Force -ErrorAction SilentlyContinue -Path (Join-Path $ClaudeDir $name)
+        if ($link -and $link.LinkType -and "$($link.Target)" -eq $target) { $link.Delete() }
+        if (Test-Path $target) { Remove-Item -Recurse -Force $target; Write-Host "  - $name (retired)" }
+    }
+
     # Codex reads $Dest directly; Claude Code reads $ClaudeDir, so link each skill there
     # (junctions need no admin). Never touch an entry that already exists.
     New-Item -ItemType Directory -Force -Path $ClaudeDir | Out-Null
