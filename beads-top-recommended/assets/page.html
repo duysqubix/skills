@@ -76,7 +76,17 @@ textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .wl a{color:var(--acc)}
 .wl .n{font-size:14px;font-weight:400;padding:1px 10px;border-radius:12px;background:var(--acc-soft);color:var(--ink)}
 .wl p{margin:6px 0 0;max-width:75ch}
-.stale{margin:16px 0 0;max-width:80ch;color:var(--mute)}
+.audit{border-top:1px solid var(--line);padding-block:clamp(26px,4vw,44px)}
+.audit h2{font:500 clamp(24px,3vw,30px)/1.1 var(--sans);margin:0 0 6px}
+.audit .sub{margin:0 0 16px;color:var(--mute);max-width:75ch}
+.al{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.arow{border:1px solid var(--line);border-radius:8px;padding:12px 16px;display:grid;gap:6px}
+.atitle{margin:0;font-weight:500}
+.ev{margin:0;max-width:80ch}
+.tag.good{border-color:var(--good);color:var(--good)}.tag.hold{border-color:var(--hold);color:var(--hold)}.tag.keep{border-color:var(--acc);color:var(--acc)}
+.pick.row{margin-top:4px;padding:10px 12px}
+.pick.row .opts{display:flex;flex-wrap:wrap;gap:8px}
+.pick.row textarea{min-height:44px}
 footer{padding-block:24px 48px;color:var(--mute);font-size:15px}
 footer p{margin:0 0 6px;max-width:80ch}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -101,7 +111,11 @@ footer p{margin:0 0 6px;max-width:80ch}
     sections  [{"h": "What it is", "p": "..."}, {"h": "Why now", "li": ["...", "..."]}, {"h": "Done when", "li": [...]}]
     note      optional box under the sections, e.g. "**Still unknown:** ..."
   waiting   items waiting on the owner: [{"title", "url" (optional), "badge", "text"}]
-  stale     optional line about in-progress claims with no change for a long time
+  audit     beads that look stale or no longer needed, most suspicious first, at most 15:
+            [{"bead": "app-m1n2", "title": "a plain sentence", "action": "Close as done" | "Close as no
+            longer needed" | "Keep" | "Update the bead", "evidence": "one line, seen apart from inferred"}]
+            Each row's pick (Close, Keep, Look again) saves the document audit-<bead> in `questions`.
+            Stale in-progress claims go here too.
   footer    one line under the page
   Text is plain; **words** turn bold. Mark what was seen today, what was inferred and what was
   not checked, e.g. "**Seen today:** ..." and "**Inferred:** ...". No em dashes, no names of
@@ -150,7 +164,10 @@ footer p{margin:0 0 6px;max-width:80ch}
     {"title": "Spec for the new export, pull request #12", "url": "https://github.com/example/app/pull/12", "badge": "3 open questions", "text": "Opened Dec 14 at 2:46 PM CST, no review yet."},
     {"title": "Crash on start-up, bug report #9", "badge": "Waiting for a log", "text": "The reporter was asked for the log file on Dec 14. It settles the cause."}
   ],
-  "stale": "Marked in progress with no change for 30 days or more: app-k9l0 (since Oct 28). Pick it up again or set it back to open.",
+  "audit": [
+    {"bead": "app-m1n2", "title": "Export to the old spreadsheet format", "action": "Close as no longer needed", "evidence": "**Seen today:** the old export screen is gone from main since Nov 3. **Inferred:** nothing else needs this format."},
+    {"bead": "app-k9l0", "title": "Retry uploads after a dropped link", "action": "Update the bead", "evidence": "**Seen today:** in progress but untouched since Oct 28, and a commit on main names it. **Not checked:** whether the retry covers every upload."}
+  ],
   "footer": "Your picks are saved on this page for Claude to read, and each card shows when its pick was saved."
 }
 </script>
@@ -168,13 +185,17 @@ try { D = JSON.parse(document.getElementById('data').textContent); }
 catch (e) { root.append(el('p', 'wrap', 'The page data could not be read: ' + e.message)); throw e; }
 
 if (D.example) { const x = el('div', 'example'); x.append(el('div', 'wrap', 'Example data: replace the JSON block before publishing.')); root.append(x); }
-const cardsData = D.cards || [], waiting = D.waiting || [];
-const hasWait = waiting.length > 0 || !!D.stale;
+const cardsData = D.cards || [], audit = D.audit || [], waiting = D.waiting || [];
+const hasWait = waiting.length > 0;
+const CARD = [['start', 'Start now'], ['later', 'Later'], ['drop', 'Drop']], AUD = [['close', 'Close'], ['keep', 'Keep'], ['look', 'Look again']];
+const ACT = { 'Close as done': 'good', 'Close as no longer needed': '', 'Keep': 'keep', 'Update the bead': 'hold' };
+const picks = []; // [box, document id, options, title, fields saved with the answer]
 
 const header = el('header', 'top'), hw = el('div', 'wrap');
 hw.append(el('h1', null, D.title || ''), rich(el('p', 'lede'), D.lede));
 const links = el('ul', 'links');
 cardsData.forEach(c => { const a = el('a', null, c.nav || c.title); a.href = '#' + c.id; const li = el('li'); li.append(a); links.append(li); });
+if (audit.length) { const a = el('a', null, 'Stale or not needed'); a.href = '#audit'; const li = el('li'); li.append(a); links.append(li); }
 if (hasWait) { const a = el('a', null, 'Waiting on you'); a.href = '#waiting'; const li = el('li'); li.append(a); links.append(li); }
 hw.append(links);
 if (D.checked) hw.append(el('p', 'small', D.checked));
@@ -183,7 +204,6 @@ header.append(hw); root.append(header);
 const main = el('main', 'wrap');
 cardsData.forEach((c, i) => {
   const art = el('article', 'card'); art.id = c.id;
-  Object.assign(art.dataset, { id: c.id, order: i + 1, beads: (c.beads || []).join(' ') });
   const ch = el('div', 'ch'), meta = el('div', 'meta');
   if (c.lead) meta.append(el('span', 'tag first', c.lead));
   (c.tags || []).forEach(t => meta.append(el('span', 'tag', t)));
@@ -201,9 +221,23 @@ cardsData.forEach((c, i) => {
     if (s.li) { const ul = el('ul'); s.li.forEach(t => ul.append(rich(el('li'), t))); txt.append(ul); }
   });
   if (c.note) txt.append(rich(el('p', 'note'), c.note));
-  cb.append(txt, el('div', 'pick')); art.append(ch, cb); main.append(art);
+  const box = el('div', 'pick'); cb.append(txt, box); art.append(ch, cb); main.append(art);
+  picks.push([box, c.id, CARD, (i + 1) + '. ' + c.title, { order: i + 1, beads: c.beads || [] }]);
 });
 root.append(main);
+
+if (audit.length) {
+  const sec = el('section', 'audit'), w = el('div', 'wrap'); sec.id = 'audit';
+  w.append(el('h2', null, 'Stale or maybe not needed'), el('p', 'sub', 'Each one was checked at its source. Nothing changes until you pick Close, Keep or Look again and press Save.'));
+  const ul = el('ul', 'al');
+  audit.forEach((a, i) => {
+    const li = el('li', 'arow'), meta = el('div', 'meta'), box = el('div', 'pick row');
+    meta.append(el('span', 'tag ' + (ACT[a.action] || ''), a.action), el('span', 'ref', a.bead));
+    li.append(meta, el('p', 'atitle', a.title), rich(el('p', 'ev'), a.evidence), box); ul.append(li);
+    picks.push([box, 'audit-' + a.bead, AUD, a.title, { order: i + 1, beads: [a.bead], suggested: a.action }]);
+  });
+  w.append(ul); sec.append(w); root.append(sec);
+}
 
 if (hasWait) {
   const sec = el('section', 'wait'), w = el('div', 'wrap'); sec.id = 'waiting';
@@ -215,15 +249,12 @@ if (hasWait) {
     if (x.badge) h.append(el('span', 'n', x.badge));
     li.append(h); if (x.text) li.append(rich(el('p'), x.text)); ul.append(li);
   });
-  if (waiting.length) w.append(ul);
-  if (D.stale) w.append(rich(el('p', 'stale'), D.stale));
+  w.append(ul);
   sec.append(w); root.append(sec);
 }
 const foot = el('footer'), fw = el('div', 'wrap'); fw.append(el('p', null, D.footer || '')); foot.append(fw); root.append(foot);
 
-// The pick under each card: one document per card in the db collection `questions`.
-const OPTS = [['start', 'Start now'], ['later', 'Later'], ['drop', 'Drop']];
-const cards = [...document.querySelectorAll('article.card')];
+// Each pick saves one document in the db collection `questions`: a card's id, or audit-<bead>.
 const drafts = {}, saved = {}, ui = {};
 let col = null;
 const when = i => { try { return new Date(i).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); } catch (e) { return i; } }; // US Central, labelled CST or CDT for its date
@@ -238,17 +269,16 @@ const paint = id => {
   u.box.classList.toggle('done', !!s && !dirty(id));
   if (dirty(id)) { u.mark.className = 'mark wait'; u.mark.textContent = 'Not saved yet'; return; }
   if (!s) { u.mark.className = 'mark'; u.mark.textContent = ''; return; }
-  const o = OPTS.find(x => x[0] === s.choice);
+  const o = u.opts.find(x => x[0] === s.choice);
   u.mark.className = 'mark ok';
   u.mark.textContent = 'Saved: ' + (o ? o[1] : 'note only') + (s.at ? ' · ' + when(s.at) : '');
 };
 const status = (id, cls, t) => { const s = ui[id].st; s.className = 'st' + (cls ? ' ' + cls : ''); s.textContent = t; };
 const allStatus = (cls, t) => Object.keys(ui).forEach(id => status(id, cls, t));
 
-cards.forEach(c => {
-  const id = c.dataset.id, box = c.querySelector('.pick'), title = c.querySelector('h2').textContent;
+picks.forEach(([box, id, opts, title, doc]) => {
   const g = el('div', 'opts'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Your pick for ' + title);
-  OPTS.forEach(([v, label]) => {
+  opts.forEach(([v, label]) => {
     const row = el('label', 'opt'), inp = el('input');
     inp.type = 'radio'; inp.name = 'p-' + id; inp.id = 'p-' + id + '-' + v; inp.value = v;
     inp.addEventListener('change', () => { drafts[id] = Object.assign({}, drafts[id], { choice: v }); paint(id); });
@@ -261,8 +291,9 @@ cards.forEach(c => {
   const st = el('span', 'st'); st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   const sr = el('div', 'saverow'); sr.append(btn, st);
   const mark = el('div', 'mark'); mark.setAttribute('aria-live', 'polite');
-  box.append(el('h3', null, 'Your pick'), g, nl, ta, sr, mark);
-  ui[id] = { box, ta, mark, st };
+  if (!box.classList.contains('row')) box.append(el('h3', null, 'Your pick'));
+  box.append(g, nl, ta, sr, mark);
+  ui[id] = { box, ta, mark, st, opts };
 
   btn.addEventListener('click', async () => {
     if (!col) { status(id, 'err', 'Open this page on claude.ai, signed in, to save.'); return; }
@@ -271,7 +302,7 @@ cards.forEach(c => {
     try {
       const d = drafts[id], s = saved[id] || {};
       const answer = { choice: d.choice != null ? d.choice : (s.choice || ''), note: d.note != null ? d.note.trim() : (s.note || ''), at: new Date().toISOString() };
-      await col.doc(id).set({ order: Number(c.dataset.order), title, beads: c.dataset.beads.split(' ').filter(Boolean), options: OPTS.map(o => o[1]), answer });
+      await col.doc(id).set(Object.assign({}, doc, { title, options: opts.map(o => o[1]), answer }));
       saved[id] = answer; delete drafts[id]; paint(id);
       status(id, 'ok', 'Saved.');
     } catch (e) {
