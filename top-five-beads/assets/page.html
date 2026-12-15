@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The next 5 things to do</title>
+<meta name="claude:search" content="A one-page work list for a project: five pieces of work in order, each with what it is, why it matters now, what done looks like and a rough effort. Under each one the reader picks Start now, Later or Drop, adds an optional note and saves it to the page. A short strip at the foot lists items waiting on the owner. Also called a priority list, next-steps page or backlog summary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#101312);--ink:light-dark(#16191a,#e4e7e3);--mute:light-dark(#525955,#a3aaa5);
+--line:light-dark(#d3d8d5,#333a36);--panel:light-dark(#f5f6f4,#191d1b);
+--acc:light-dark(#1e4c5e,#86c7de);--acc-soft:light-dark(#e2eef3,#163039);--on-acc:light-dark(#ffffff,#0b1a20);
+--good:light-dark(#2b7a30,#6fbf73);--bad:light-dark(#b42318,#f47067);--hold:light-dark(#7a5200,#e0a000);
+--head:#1c1f1e;--cream:#f2e4c4;--sans:Ubuntu,"Segoe UI",system-ui,-apple-system,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:max(16px,4vw)}
+.example{background:var(--bad);color:#fff;font-weight:500;padding:10px 0}
+header.top{background:var(--head);color:#e4e7e3;padding-block:clamp(24px,4vw,44px) 22px}
+h1{font:500 clamp(32px,5vw,46px)/1.05 var(--sans);color:var(--cream);margin:0 0 12px;text-wrap:balance}
+.lede{max-width:66ch;margin:0 0 14px;font-size:17px}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #59625c;color:var(--cream);text-decoration:none;border-radius:4px}
+.links a:hover,.links a:focus-visible{background:#2a2f2c;outline:2px solid var(--cream);outline-offset:1px}
+.small{font-size:14px;color:#a3aaa5;margin:14px 0 0;max-width:75ch}
+main{padding-block:clamp(22px,3vw,36px) 8px}
+.card{border:1px solid var(--line);border-radius:10px;margin:0 0 24px;overflow:hidden;background:var(--bg)}
+.ch{padding:16px 20px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;color:var(--mute)}
+.tag{display:inline-block;padding:1px 10px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--bg)}
+.tag.first{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:500}
+.ref{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.ch h2{font:500 clamp(22px,3vw,28px)/1.15 var(--sans);margin:8px 0 10px;text-wrap:balance}
+.eff{display:flex;align-items:center;gap:10px;font-size:15px}
+.bar{flex:none;width:128px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.cb{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:6px 20px 20px}
+@media (min-width:860px){.cb{grid-template-columns:minmax(0,1fr) 270px}}
+.txt{max-width:68ch}
+.txt h3{font:500 15px/1.3 var(--sans);color:var(--mute);margin:16px 0 4px}
+.txt p{margin:0}
+.txt ul{margin:0;padding-left:20px}
+.txt li{margin:5px 0}
+.txt li::marker{color:var(--mute)}
+.txt .note{margin-top:12px;padding:10px 14px;border-radius:6px;background:var(--panel)}
+b{font-weight:700}
+.pick{align-self:start;margin-top:16px;border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel);display:grid;gap:10px}
+.pick.done{border-color:var(--good)}
+.pick h3{margin:0;font:500 16px/1.2 var(--sans)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.opt:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
+.opt:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.opt input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.notel{font-size:14px;color:var(--mute);margin-bottom:-4px}
+textarea{width:100%;min-height:64px;font:16px/1.4 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.saverow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.save{font:500 16px/1 var(--sans);color:var(--on-acc);background:var(--acc);border:0;border-radius:6px;min-height:44px;padding:0 20px;cursor:pointer}
+.save:disabled{opacity:.5;cursor:default}
+.save:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.st{font-size:14px;color:var(--mute)}.st.ok{color:var(--good);font-weight:500}.st.err{color:var(--bad)}
+.mark{font-size:14px;font-weight:500;min-height:1.2em}
+.mark.ok{color:var(--good)}.mark.wait{color:var(--hold)}
+.wait{background:var(--panel);border-top:1px solid var(--line);padding-block:clamp(26px,4vw,44px)}
+.wait h2{font:500 clamp(24px,3vw,30px)/1.1 var(--sans);margin:0 0 6px}
+.wait .sub{margin:0 0 16px;color:var(--mute)}
+.wl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.wl li{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.wl .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:17px;font-weight:500}
+.wl a{color:var(--acc)}
+.wl .n{font-size:14px;font-weight:400;padding:1px 10px;border-radius:12px;background:var(--acc-soft);color:var(--ink)}
+.wl p{margin:6px 0 0;max-width:75ch}
+.stale{margin:16px 0 0;max-width:80ch;color:var(--mute)}
+footer{padding-block:24px 48px;color:var(--mute);font-size:15px}
+footer p{margin:0 0 6px;max-width:80ch}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<!--
+  Fill in the JSON block below; the page builds itself from it. Shape:
+  example   true only in this template: it shows a red "example data" strip. Delete it.
+  title     "<Project>: the next 5 things to do"
+  lede      one or two sentences: what the five are, the total effort, how to pick
+  checked   when and against what it was checked, in US Central with the zone, e.g.
+            "Checked Dec 15 at 12:26 PM CST against the beads, the code on main (Dec 14, 3:05 PM CST) and GitHub."
+  cards     in rank order, at most 5. Each:
+    id        the pick's document id in the db collection `questions`: lowercase words and dashes
+    nav       a short name for the header link
+    lead      optional accent tag, usually "Do first" on card 1
+    tags      plain tags, e.g. "Live data", "Security", "Field report", "Cleanup"
+    beads     the bead ids, shown only as a small label
+    title     a plain sentence, no ids
+    effort    {"hours": 1 to 8, "label": "About two hours"}; the bar fills at 8 hours
+    sections  [{"h": "What it is", "p": "..."}, {"h": "Why now", "li": ["...", "..."]}, {"h": "Done when", "li": [...]}]
+    note      optional box under the sections, e.g. "**Still unknown:** ..."
+  waiting   items waiting on the owner: [{"title", "url" (optional), "badge", "text"}]
+  stale     optional line about in-progress claims with no change for a long time
+  footer    one line under the page
+  Text is plain; **words** turn bold. Mark what was seen today, what was inferred and what was
+  not checked, e.g. "**Seen today:** ..." and "**Inferred:** ...". No em dashes, no names of
+  customers, people or sites, and no secret values anywhere in the data.
+-->
+<script type="application/json" id="data">
+{
+  "example": true,
+  "title": "Example app: the next 5 things to do",
+  "lede": "In order: rows we are losing, a security hole, and a cleanup. About 7 hours of work in all. Under each one, pick Start now, Later or Drop, add a note if you like, and press Save.",
+  "checked": "Checked Dec 15 at 12:26 PM CST against the beads, the code on main (Dec 14, 3:05 PM CST) and GitHub.",
+  "cards": [
+    {
+      "id": "importer-drops-rows", "nav": "Importer", "lead": "Do first", "tags": ["Live data"],
+      "beads": ["app-a1b2"], "title": "Stop the importer dropping rows that end in a bare line feed",
+      "effort": {"hours": 4, "label": "About half a day"},
+      "sections": [
+        {"h": "What it is", "p": "The importer splits its input at each CR LF. A row that ends in a lone LF joins the next row, the joined line fails to parse, and both rows are dropped."},
+        {"h": "Why now", "li": ["**Seen today:** about 1 row in 5 from one source never arrives, every hour of the last 8.", "**Inferred:** the same cause, because the splitting code is unchanged on main.", "**Not checked:** whether other sources send mixed line endings."]},
+        {"h": "Done when", "li": ["The reader also splits at a lone LF, and a test feeds it mixed endings.", "The rejected-line count shows on the stats screen."]}
+      ],
+      "note": "**Still unknown:** whether the source really mixes line endings or a setting is wrong."
+    },
+    {
+      "id": "token-in-debug-log", "nav": "Token in log", "tags": ["Security"],
+      "beads": ["app-c3d4"], "title": "Keep the API token out of the trace log",
+      "effort": {"hours": 1, "label": "About an hour"},
+      "sections": [
+        {"h": "What it is", "p": "At trace level, the HTTP library writes each request's headers to the log, including the one that carries the token."},
+        {"h": "Why now", "li": ["Logs now leave the machine in support bundles.", "**Seen in the code:** the default filter holds that library to warnings, so this happens only when someone turns tracing on."]},
+        {"h": "Done when", "li": ["The log filter caps that library at debug, whatever the environment says.", "A test sends one request with tracing on and finds no token in the log."]}
+      ]
+    },
+    {
+      "id": "probably-fixed", "nav": "Probably fixed", "tags": ["Cleanup"],
+      "beads": ["app-e5f6", "app-g7h8"], "title": "Close two old bugs the redesign probably fixed",
+      "effort": {"hours": 2, "label": "About two hours"},
+      "sections": [
+        {"h": "What it is", "p": "Two open bugs against buttons the redesign replaced."},
+        {"h": "Why now", "p": "**Probably fixed, not tested.** A commit on main names one of them, and the code path the other describes is gone. Two hours either closes them with proof or finds one still alive."},
+        {"h": "Done when", "li": ["One test per bug replays the old steps on today's code and shows they cannot happen.", "Both are closed with that note."]}
+      ]
+    }
+  ],
+  "waiting": [
+    {"title": "Spec for the new export, pull request #12", "url": "https://github.com/example/app/pull/12", "badge": "3 open questions", "text": "Opened Dec 14 at 2:46 PM CST, no review yet."},
+    {"title": "Crash on start-up, bug report #9", "badge": "Waiting for a log", "text": "The reporter was asked for the log file on Dec 14. It settles the cause."}
+  ],
+  "stale": "Marked in progress with no change for 30 days or more: app-k9l0 (since Oct 28). Pick it up again or set it back to open.",
+  "footer": "Your picks are saved on this page for Claude to read, and each card shows when its pick was saved."
+}
+</script>
+
+<div id="root"></div>
+
+<script>
+{
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+// Plain text with **bold** spans; never parsed as HTML.
+const rich = (e, s) => { String(s || '').split('**').forEach((part, i) => e.append(i % 2 ? el('b', null, part) : document.createTextNode(part))); return e; };
+const root = document.getElementById('root');
+let D;
+try { D = JSON.parse(document.getElementById('data').textContent); }
+catch (e) { root.append(el('p', 'wrap', 'The page data could not be read: ' + e.message)); throw e; }
+
+if (D.example) { const x = el('div', 'example'); x.append(el('div', 'wrap', 'Example data: replace the JSON block before publishing.')); root.append(x); }
+const cardsData = D.cards || [], waiting = D.waiting || [];
+const hasWait = waiting.length > 0 || !!D.stale;
+
+const header = el('header', 'top'), hw = el('div', 'wrap');
+hw.append(el('h1', null, D.title || ''), rich(el('p', 'lede'), D.lede));
+const links = el('ul', 'links');
+cardsData.forEach(c => { const a = el('a', null, c.nav || c.title); a.href = '#' + c.id; const li = el('li'); li.append(a); links.append(li); });
+if (hasWait) { const a = el('a', null, 'Waiting on you'); a.href = '#waiting'; const li = el('li'); li.append(a); links.append(li); }
+hw.append(links);
+if (D.checked) hw.append(el('p', 'small', D.checked));
+header.append(hw); root.append(header);
+
+const main = el('main', 'wrap');
+cardsData.forEach((c, i) => {
+  const art = el('article', 'card'); art.id = c.id;
+  Object.assign(art.dataset, { id: c.id, order: i + 1, beads: (c.beads || []).join(' ') });
+  const ch = el('div', 'ch'), meta = el('div', 'meta');
+  if (c.lead) meta.append(el('span', 'tag first', c.lead));
+  (c.tags || []).forEach(t => meta.append(el('span', 'tag', t)));
+  if ((c.beads || []).length) meta.append(el('span', 'ref', c.beads.join(' · ')));
+  ch.append(meta, el('h2', null, (i + 1) + '. ' + c.title));
+  if (c.effort) {
+    const eff = el('div', 'eff'), bar = el('span', 'bar'), fill = el('i');
+    fill.style.width = Math.max(4, Math.min(100, (Number(c.effort.hours) || 0) / 8 * 100)) + '%';
+    bar.append(fill); eff.append(bar, document.createTextNode(c.effort.label || '')); ch.append(eff);
+  }
+  const cb = el('div', 'cb'), txt = el('div', 'txt');
+  (c.sections || []).forEach(s => {
+    txt.append(el('h3', null, s.h));
+    if (s.p) txt.append(rich(el('p'), s.p));
+    if (s.li) { const ul = el('ul'); s.li.forEach(t => ul.append(rich(el('li'), t))); txt.append(ul); }
+  });
+  if (c.note) txt.append(rich(el('p', 'note'), c.note));
+  cb.append(txt, el('div', 'pick')); art.append(ch, cb); main.append(art);
+});
+root.append(main);
+
+if (hasWait) {
+  const sec = el('section', 'wait'), w = el('div', 'wrap'); sec.id = 'waiting';
+  w.append(el('h2', null, 'Waiting on you'), el('p', 'sub', 'Not in the five, because each needs your answer or a file first.'));
+  const ul = el('ul', 'wl');
+  waiting.forEach(x => {
+    const li = el('li'), h = el('div', 'h');
+    if (x.url) { const a = el('a', null, x.title); a.href = x.url; h.append(a); } else h.append(el('span', null, x.title));
+    if (x.badge) h.append(el('span', 'n', x.badge));
+    li.append(h); if (x.text) li.append(rich(el('p'), x.text)); ul.append(li);
+  });
+  if (waiting.length) w.append(ul);
+  if (D.stale) w.append(rich(el('p', 'stale'), D.stale));
+  sec.append(w); root.append(sec);
+}
+const foot = el('footer'), fw = el('div', 'wrap'); fw.append(el('p', null, D.footer || '')); foot.append(fw); root.append(foot);
+
+// The pick under each card: one document per card in the db collection `questions`.
+const OPTS = [['start', 'Start now'], ['later', 'Later'], ['drop', 'Drop']];
+const cards = [...document.querySelectorAll('article.card')];
+const drafts = {}, saved = {}, ui = {};
+let col = null;
+const when = i => { try { return new Date(i).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); } catch (e) { return i; } }; // US Central, labelled CST or CDT for its date
+
+const dirty = id => {
+  const d = drafts[id]; if (!d) return false;
+  const s = saved[id] || {}, ch = d.choice != null ? d.choice : (s.choice || ''), nt = d.note != null ? d.note.trim() : (s.note || '');
+  return !!(ch || nt) && (ch !== (s.choice || '') || nt !== (s.note || ''));
+};
+const paint = id => {
+  const u = ui[id], s = saved[id];
+  u.box.classList.toggle('done', !!s && !dirty(id));
+  if (dirty(id)) { u.mark.className = 'mark wait'; u.mark.textContent = 'Not saved yet'; return; }
+  if (!s) { u.mark.className = 'mark'; u.mark.textContent = ''; return; }
+  const o = OPTS.find(x => x[0] === s.choice);
+  u.mark.className = 'mark ok';
+  u.mark.textContent = 'Saved: ' + (o ? o[1] : 'note only') + (s.at ? ' · ' + when(s.at) : '');
+};
+const status = (id, cls, t) => { const s = ui[id].st; s.className = 'st' + (cls ? ' ' + cls : ''); s.textContent = t; };
+const allStatus = (cls, t) => Object.keys(ui).forEach(id => status(id, cls, t));
+
+cards.forEach(c => {
+  const id = c.dataset.id, box = c.querySelector('.pick'), title = c.querySelector('h2').textContent;
+  const g = el('div', 'opts'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Your pick for ' + title);
+  OPTS.forEach(([v, label]) => {
+    const row = el('label', 'opt'), inp = el('input');
+    inp.type = 'radio'; inp.name = 'p-' + id; inp.id = 'p-' + id + '-' + v; inp.value = v;
+    inp.addEventListener('change', () => { drafts[id] = Object.assign({}, drafts[id], { choice: v }); paint(id); });
+    row.append(inp, el('span', null, label)); g.append(row);
+  });
+  const nl = el('label', 'notel', 'Note (optional)'); nl.htmlFor = 'p-' + id + '-note';
+  const ta = el('textarea'); ta.id = 'p-' + id + '-note'; ta.rows = 2;
+  ta.addEventListener('input', () => { drafts[id] = Object.assign({}, drafts[id], { note: ta.value }); paint(id); });
+  const btn = el('button', 'save', 'Save'); btn.type = 'button'; btn.id = 'p-' + id + '-save';
+  const st = el('span', 'st'); st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
+  const sr = el('div', 'saverow'); sr.append(btn, st);
+  const mark = el('div', 'mark'); mark.setAttribute('aria-live', 'polite');
+  box.append(el('h3', null, 'Your pick'), g, nl, ta, sr, mark);
+  ui[id] = { box, ta, mark, st };
+
+  btn.addEventListener('click', async () => {
+    if (!col) { status(id, 'err', 'Open this page on claude.ai, signed in, to save.'); return; }
+    if (!dirty(id)) { status(id, 'err', 'Nothing new to save: pick one or write a note first.'); return; }
+    btn.disabled = true; status(id, '', 'Saving…');
+    try {
+      const d = drafts[id], s = saved[id] || {};
+      const answer = { choice: d.choice != null ? d.choice : (s.choice || ''), note: d.note != null ? d.note.trim() : (s.note || ''), at: new Date().toISOString() };
+      await col.doc(id).set({ order: Number(c.dataset.order), title, beads: c.dataset.beads.split(' ').filter(Boolean), options: OPTS.map(o => o[1]), answer });
+      saved[id] = answer; delete drafts[id]; paint(id);
+      status(id, 'ok', 'Saved.');
+    } catch (e) {
+      const code = (e && e.code) || 'error';
+      status(id, 'err', /grant|denied|permission/.test(code) ? 'You can read this page but not save here.' : `Not saved (${code}). Press Save again.`);
+    } finally { btn.disabled = false; }
+  });
+});
+
+(async () => {
+  let db = null;
+  try { db = (window.claude && window.claude.use) ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { allStatus('', 'Open this page on claude.ai, signed in, to save.'); return; }
+  col = db.collection('questions');
+  let got = false;
+  const timer = setTimeout(() => { if (!got) allStatus('err', 'Saved picks did not load. Reload the page in a minute.'); }, 10000);
+  col.onSnapshot(s => {
+    if (!got) allStatus('', '');
+    got = true; clearTimeout(timer);
+    s.docs.forEach(d => {
+      if (!d.exists || !ui[d.id]) return;
+      const a = (d.data() || {}).answer || null;
+      saved[d.id] = a;
+      if (a && !drafts[d.id]) {
+        const u = ui[d.id], r = document.getElementById('p-' + d.id + '-' + a.choice);
+        if (r) r.checked = true;
+        if (document.activeElement !== u.ta) u.ta.value = a.note || '';
+      }
+      paint(d.id);
+    });
+  }, e => { clearTimeout(timer); allStatus('err', `Saved picks could not load (${(e && e.code) || 'error'}). Reload the page.`); });
+})();
+}
+</script>
+</body>
+</html>
