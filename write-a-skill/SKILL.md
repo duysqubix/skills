@@ -115,3 +115,4 @@ After drafting, verify:
 - [ ] Consistent terminology
 - [ ] Concrete examples included
 - [ ] References one level deep
+- [ ] Every step ran from an empty folder as written, or SKILL.md lists it as not yet run
